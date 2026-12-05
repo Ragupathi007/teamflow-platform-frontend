@@ -23,11 +23,12 @@ const roleVariant: Record<ProjectMemberRole, 'default' | 'secondary' | 'outline'
 
 interface Props {
   projectId: string
+  workspaceId: string
   workspaceRole?: WorkspaceRole
   currentUserId?: string
 }
 
-export function ProjectMembersCard({ projectId, workspaceRole, currentUserId }: Props) {
+export function ProjectMembersCard({ projectId, workspaceId, workspaceRole, currentUserId }: Props) {
   const membersQuery = useProjectMembers(projectId)
   const updateMutation = useUpdateProjectMember(projectId)
   const [addOpen, setAddOpen] = useState(false)
@@ -121,7 +122,7 @@ export function ProjectMembersCard({ projectId, workspaceRole, currentUserId }: 
           </div>
         )}
       </CardContent>
-      <ProjectMemberAddDialog open={addOpen} onOpenChange={setAddOpen} projectId={projectId} canAssignPrivilegedRoles={isWorkspaceOwner} />
+      <ProjectMemberAddDialog open={addOpen} onOpenChange={setAddOpen} projectId={projectId} workspaceId={workspaceId} existingMembers={members} canAssignPrivilegedRoles={isWorkspaceOwner} />
       <ProjectMemberRemoveDialog open={removingMember !== null} onOpenChange={(o) => { if (!o) setRemovingMember(null) }} projectId={projectId} member={removingMember} />
     </Card>
   )

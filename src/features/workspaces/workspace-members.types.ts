@@ -15,7 +15,7 @@ export interface WorkspaceMember {
 }
 
 export interface AddWorkspaceMemberRequest {
-  email: string
+  userId: string
   role: AssignableWorkspaceMemberRole
 }
 

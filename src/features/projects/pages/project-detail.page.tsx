@@ -197,6 +197,7 @@ export function ProjectDetailPage() {
       <div className="mt-6">
         <ProjectMembersCard
           projectId={project.id}
+          workspaceId={workspaceId}
           workspaceRole={role}
           currentUserId={currentUser?.id}
         />

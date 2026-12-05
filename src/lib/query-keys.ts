@@ -1,6 +1,6 @@
 export const queryKeys = {
   currentUser: ['currentUser'] as const,
-  users: ['users'] as const,
+  users: (search?: string) => ['users', { search: search ?? '' }] as const,
   user: (userId: string) => ['user', userId] as const,
   workspaces: ['workspaces'] as const,
   workspace: (workspaceId: string) => ['workspace', workspaceId] as const,

@@ -11,7 +11,7 @@ export interface ProjectMember {
 }
 
 export interface AddProjectMemberRequest {
-  email: string
+  userId: string
   role: ProjectMemberRole
 }
 

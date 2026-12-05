@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
+import { useMemo, useState } from 'react'
 import { Loader2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { FormField } from '@/components/common/form-field'
+import { SearchableUserSelect } from '@/components/common/searchable-user-select'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,14 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { applyServerErrors } from '@/lib/form-errors'
-import { useAddWorkspaceMember } from '../workspace-members.hooks'
-import {
-  addWorkspaceMemberSchema,
-  type AddWorkspaceMemberFormValues,
-} from '../workspace-members.schemas'
-import type { WorkspaceMember } from '../workspace-members.types'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { toApiError } from '@/lib/api-error'
+import { useUsers } from '@/features/users/users.hooks'
+import { useAddWorkspaceMember, useWorkspaceMembers } from '../workspace-members.hooks'
+import type { AssignableWorkspaceMemberRole, WorkspaceMember } from '../workspace-members.types'
 
 interface WorkspaceMemberAddDialogProps {
   open: boolean
@@ -30,6 +26,120 @@ interface WorkspaceMemberAddDialogProps {
   onAdded?: (member: WorkspaceMember) => void
 }
 
+function WorkspaceMemberAddForm({
+  workspaceId,
+  canAssignAdmin,
+  onClose,
+  onAdded,
+}: Omit<WorkspaceMemberAddDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const addMutation = useAddWorkspaceMember(workspaceId)
+  const usersQuery = useUsers('', true)
+  const membersQuery = useWorkspaceMembers(workspaceId)
+  const [selectedUserId, setSelectedUserId] = useState('')
+  const [role, setRole] = useState<AssignableWorkspaceMemberRole>('member')
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const existingUserIds = useMemo(() => new Set((membersQuery.data ?? []).map((m) => m.userId)), [membersQuery.data])
+
+  const options = useMemo(() => {
+    return (usersQuery.data ?? [])
+      .filter((u) => !existingUserIds.has(u.id))
+      .map((u) => ({ id: u.id, name: u.name, email: u.email }))
+  }, [usersQuery.data, existingUserIds])
+
+  const emptyMessage = (usersQuery.data ?? []).length === 0
+    ? 'No eligible users found.'
+    : (usersQuery.data ?? []).every((u) => existingUserIds.has(u.id))
+      ? 'All eligible users are already workspace members.'
+      : 'No users found.'
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+
+    if (!selectedUserId) {
+      setFormError('Select a user to add.')
+      return
+    }
+
+    addMutation.mutate(
+      { userId: selectedUserId, role },
+      {
+        onSuccess: (member) => {
+          onClose()
+          onAdded?.(member)
+        },
+        onError: (error) => {
+          const apiError = toApiError(error)
+          setFormError(apiError.message)
+          toast.error(apiError.message)
+        },
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <FormField
+        id="workspace-member-user"
+        label="User"
+        hint="Select an existing TeamFlow user."
+        required
+      >
+        <SearchableUserSelect
+          id="workspace-member-user"
+          options={options}
+          value={selectedUserId}
+          onChange={(id) => {
+            setSelectedUserId(id)
+            setFormError(null)
+          }}
+          loading={usersQuery.isLoading || membersQuery.isLoading}
+          error={usersQuery.isError ? toApiError(usersQuery.error).message : membersQuery.isError ? toApiError(membersQuery.error).message : null}
+          onRetry={() => {
+            if (usersQuery.isError) void usersQuery.refetch()
+            if (membersQuery.isError) void membersQuery.refetch()
+          }}
+          disabled={addMutation.isPending}
+          emptyMessage={emptyMessage}
+        />
+      </FormField>
+
+      <FormField
+        id="member-role"
+        label="Role"
+        hint={canAssignAdmin ? 'Admins can manage workspace settings and members.' : 'Only the workspace owner can assign the admin role.'}
+      >
+        <Select value={role} onValueChange={(value) => setRole(value as AssignableWorkspaceMemberRole)} disabled={addMutation.isPending}>
+          <SelectTrigger id="member-role" className="w-full">
+            <SelectValue placeholder="Select a role" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="member">Member</SelectItem>
+            {canAssignAdmin ? <SelectItem value="admin">Admin</SelectItem> : null}
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      {formError ? (
+        <div role="alert" className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
+          {formError}
+        </div>
+      ) : null}
+
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={addMutation.isPending} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={addMutation.isPending || usersQuery.isLoading || membersQuery.isLoading}>
+          {addMutation.isPending ? <Loader2 className="animate-spin" /> : <UserPlus />}
+          Add member
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
 export function WorkspaceMemberAddDialog({
   open,
   onOpenChange,
@@ -37,162 +147,24 @@ export function WorkspaceMemberAddDialog({
   canAssignAdmin,
   onAdded,
 }: WorkspaceMemberAddDialogProps) {
-  const addMutation = useAddWorkspaceMember(workspaceId)
-  const [formError, setFormError] = useState<string | null>(null)
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors },
-  } = useForm<AddWorkspaceMemberFormValues>({
-    resolver: zodResolver(addWorkspaceMemberSchema),
-    defaultValues: {
-      email: '',
-      role: 'member',
-    },
-  })
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    reset({ email: '', role: 'member' })
-  }, [open, reset])
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (addMutation.isPending) {
-      return
-    }
-
-    if (!nextOpen) {
-      setFormError(null)
-    }
-
-    onOpenChange(nextOpen)
-  }
-
-  const handleError = (error: unknown) => {
-    const apiError = applyServerErrors<AddWorkspaceMemberFormValues>(
-      error,
-      setError,
-    )
-    const emailRejected = apiError.status === 409 || apiError.status === 404
-
-    if (emailRejected) {
-      setError('email', {
-        type: 'server',
-        message: apiError.message,
-      })
-    }
-
-    const hasFieldError =
-      emailRejected ||
-      apiError.fieldErrors.some(
-        (fieldError) =>
-          fieldError.field === 'email' || fieldError.field === 'role',
-      )
-
-    setFormError(hasFieldError ? null : apiError.message)
-    toast.error(apiError.message)
-  }
-
-  const onSubmit = handleSubmit((values) => {
-    setFormError(null)
-
-    addMutation.mutate(values, {
-      onSuccess: (member) => {
-        onOpenChange(false)
-        onAdded?.(member)
-      },
-      onError: handleError,
-    })
-  })
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add workspace member</DialogTitle>
           <DialogDescription>
-            Add an existing TeamFlow user to this workspace by email.
+            Select an existing TeamFlow user and assign a workspace role.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <FormField
-            id="member-email"
-            label="Email"
-            error={errors.email?.message}
-            hint="The user must already have a TeamFlow account."
-            required
-          >
-            <Input
-              id="member-email"
-              type="email"
-              autoComplete="off"
-              placeholder="grace@example.com"
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={
-                errors.email ? 'member-email-error' : 'member-email-hint'
-              }
-              {...register('email')}
-            />
-          </FormField>
-
-          <FormField
-            id="member-role"
-            label="Role"
-            error={errors.role?.message}
-            hint={
-              canAssignAdmin
-                ? 'Admins can manage workspace settings and members.'
-                : 'Only the workspace owner can assign the admin role.'
-            }
-          >
-            <select
-              id="member-role"
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
-              aria-invalid={Boolean(errors.role)}
-              {...register('role')}
-            >
-              <option value="member">Member</option>
-              {canAssignAdmin ? (
-                <option value="admin">Admin</option>
-              ) : null}
-            </select>
-          </FormField>
-
-          {formError ? (
-            <div
-              role="alert"
-              className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
-            >
-              {formError}
-            </div>
-          ) : null}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={addMutation.isPending}
-              onClick={() => handleOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={addMutation.isPending}>
-              {addMutation.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <UserPlus />
-              )}
-              Add member
-            </Button>
-          </DialogFooter>
-        </form>
+        {open ? (
+          <WorkspaceMemberAddForm
+            workspaceId={workspaceId}
+            canAssignAdmin={canAssignAdmin}
+            onAdded={onAdded}
+            onClose={() => onOpenChange(false)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

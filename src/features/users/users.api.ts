@@ -4,6 +4,7 @@ import type {
   UpdatedUserProfile,
   UpdateUserRequest,
   UserProfile,
+  UserSummary,
 } from './users.types'
 
 export async function getUserByIdRequest(
@@ -12,6 +13,17 @@ export async function getUserByIdRequest(
   const { data } = await api.get<ApiSuccessResponse<UserProfile>>(
     `/users/${userId}`,
   )
+
+  return data.data
+}
+
+export async function getUsersRequest(params?: {
+  search?: string
+  limit?: number
+}): Promise<UserSummary[]> {
+  const { data } = await api.get<ApiSuccessResponse<UserSummary[]>>('/users', {
+    params,
+  })
 
   return data.data
 }
