@@ -1,0 +1,255 @@
+import { useDraggable } from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
+import {
+  ArrowRightLeft,
+  Check,
+  Loader2,
+  MoreHorizontal,
+  UserX,
+} from 'lucide-react'
+import { UserAvatar } from '@/components/common/user-avatar'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import type { Issue, IssueStatus } from '../../issues.types'
+import type { ProjectMember } from '../../project-members.types'
+import {
+  ISSUE_PRIORITY_META,
+  ISSUE_STATUSES,
+  ISSUE_STATUS_META,
+  ISSUE_TYPE_META,
+  IssuePriorityBadge,
+} from './issue-badges'
+
+interface KanbanCardProps {
+  issue: Issue
+  projectKey: string
+  members: ProjectMember[]
+  canManage: boolean
+  isPending?: boolean
+  onSelect: (issueId: string) => void
+  onMoveStatus: (issueId: string, status: IssueStatus) => void
+}
+
+interface KanbanCardSurfaceProps {
+  issue: Issue
+  projectKey: string
+  assigneeName: string | null
+  canManage: boolean
+  isPending?: boolean
+  isDragging?: boolean
+  isOverlay?: boolean
+  onSelect?: (issueId: string) => void
+  onMoveStatus?: (issueId: string, status: IssueStatus) => void
+}
+
+export function KanbanCardSurface({
+  issue,
+  projectKey,
+  assigneeName,
+  canManage,
+  isPending = false,
+  isDragging = false,
+  isOverlay = false,
+  onSelect,
+  onMoveStatus,
+}: KanbanCardSurfaceProps) {
+  const typeMeta = ISSUE_TYPE_META[issue.type]
+  const TypeIcon = typeMeta.icon
+  const priorityMeta = ISSUE_PRIORITY_META[issue.priority]
+  const PriorityIcon = priorityMeta.icon
+
+  return (
+    <div
+      className={cn(
+        'bg-card group relative rounded-md border p-3 text-left transition-colors select-none',
+        !isOverlay && 'hover:border-foreground/25',
+        isDragging && 'opacity-40',
+        isOverlay && 'border-primary/50 shadow-lg ring-2 ring-primary/15',
+        isPending && 'opacity-80',
+      )}
+    >
+      {/* Top Row: Issue Key + Type + Quick Move Menu */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex shrink-0 items-center">
+                <TypeIcon
+                  className={cn('size-3.5', typeMeta.iconClass)}
+                  aria-hidden="true"
+                />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{typeMeta.label}</TooltipContent>
+          </Tooltip>
+          <span className="text-muted-foreground font-mono text-[11px] font-medium">
+            {projectKey}-{issue.issueNumber}
+          </span>
+          {isPending ? (
+            <Loader2
+              className="text-primary size-3 animate-spin"
+              aria-label="Updating status"
+            />
+          ) : null}
+        </div>
+
+        {canManage && !isOverlay && onMoveStatus ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground hover:text-foreground size-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                aria-label={`Actions for ${projectKey}-${issue.issueNumber}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreHorizontal className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs">
+                <ArrowRightLeft className="size-3" />
+                Move to status
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {ISSUE_STATUSES.map((status) => {
+                const meta = ISSUE_STATUS_META[status]
+                const isCurrent = issue.status === status
+                return (
+                  <DropdownMenuItem
+                    key={status}
+                    disabled={isCurrent || isPending}
+                    onSelect={() => onMoveStatus(issue.id, status)}
+                  >
+                    <span
+                      className={cn('size-2 rounded-full', meta.dotClass)}
+                    />
+                    <span>{meta.label}</span>
+                    {isCurrent ? <Check className="ml-auto size-3.5" /> : null}
+                  </DropdownMenuItem>
+                )
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+
+      {/* Title (clickable to open issue details) */}
+      <button
+        type="button"
+        onClick={() => onSelect?.(issue.id)}
+        className="focus-visible:ring-ring mt-2 block w-full rounded text-left text-sm leading-snug font-medium text-foreground focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <span className="line-clamp-2">{issue.title}</span>
+      </button>
+
+      {/* Bottom Row: Priority + Assignee */}
+      <div className="mt-3 flex items-center justify-between gap-2">
+        {isOverlay ? (
+          <IssuePriorityBadge priority={issue.priority} />
+        ) : (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium',
+              priorityMeta.className,
+            )}
+          >
+            <PriorityIcon className="size-3" aria-hidden="true" />
+            {priorityMeta.label}
+          </span>
+        )}
+
+        {assigneeName ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex items-center">
+                <UserAvatar
+                  name={assigneeName}
+                  size="xs"
+                  className="size-6 text-[10px]"
+                />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Assigned to {assigneeName}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="bg-muted text-muted-foreground flex size-6 items-center justify-center rounded-full">
+                <UserX className="size-3" aria-hidden="true" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Unassigned</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function KanbanCard({
+  issue,
+  projectKey,
+  members,
+  canManage,
+  isPending = false,
+  onSelect,
+  onMoveStatus,
+}: KanbanCardProps) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({
+      id: issue.id,
+      data: { issue },
+      disabled: !canManage || isPending,
+    })
+
+  const assigneeName = issue.assigneeId
+    ? (members.find((m) => m.userId === issue.assigneeId)?.name ?? null)
+    : null
+
+  const style = transform
+    ? { transform: CSS.Translate.toString(transform) }
+    : undefined
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...(canManage && !isPending ? listeners : {})}
+      {...(canManage && !isPending ? attributes : {})}
+      className={cn(
+        'touch-manipulation outline-none',
+        canManage && !isPending && 'cursor-grab active:cursor-grabbing',
+      )}
+    >
+      <KanbanCardSurface
+        issue={issue}
+        projectKey={projectKey}
+        assigneeName={assigneeName}
+        canManage={canManage}
+        isPending={isPending}
+        isDragging={isDragging}
+        onSelect={onSelect}
+        onMoveStatus={onMoveStatus}
+      />
+    </div>
+  )
+}

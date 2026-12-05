@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { FormAlert } from '@/components/common/form-alert'
 import { FormField } from '@/components/common/form-field'
 import { Button } from '@/components/ui/button'
 import {
@@ -130,11 +131,7 @@ export function ProjectFormDialog({
             />
           </FormField>
 
-          {form.formState.errors.root ? (
-            <p className="text-destructive text-sm" role="alert">
-              {form.formState.errors.root.message}
-            </p>
-          ) : null}
+          <FormAlert message={form.formState.errors.root?.message} />
 
           <DialogFooter>
             <Button

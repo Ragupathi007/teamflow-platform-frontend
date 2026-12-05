@@ -6,15 +6,24 @@ import {
   CalendarDays,
   Loader2,
   Mail,
+  Monitor,
+  Moon,
+  Palette,
   Save,
+  Sun,
   UserRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { DetailList, DetailRow } from '@/components/common/detail-list'
 import { EmptyState } from '@/components/common/empty-state'
+import { FormAlert } from '@/components/common/form-alert'
 import { FormField } from '@/components/common/form-field'
+import { PageContainer } from '@/components/common/page-container'
+import { PageHeader } from '@/components/common/page-header'
+import { UserAvatar } from '@/components/common/user-avatar'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,11 +35,14 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { toApiError } from '@/lib/api-error'
 import { applyServerErrors } from '@/lib/form-errors'
-import { getInitials } from '@/lib/initials'
+import { cn } from '@/lib/utils'
+import { setSidebarOpen, setTheme, type Theme } from '@/store/ui-slice'
 import { useUpdateProfile, useUser } from '../users.hooks'
 import {
   updateProfileSchema,
@@ -38,6 +50,10 @@ import {
 } from '../users.schemas'
 
 export function ProfilePage() {
+  const dispatch = useAppDispatch()
+  const theme = useAppSelector((state) => state.ui.theme)
+  const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen)
+
   const { data: currentUser } = useCurrentUser()
   const userQuery = useUser(currentUser?.id)
   const profile = userQuery.data
@@ -108,166 +124,275 @@ export function ProfilePage() {
 
   if (!currentUser || userQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         <LoadingState label="Loading profile..." />
-      </main>
+      </PageContainer>
     )
   }
 
   if (userQuery.isError) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         <ErrorState
           message={toApiError(userQuery.error).message}
           onRetry={() => void userQuery.refetch()}
         />
-      </main>
+      </PageContainer>
     )
   }
 
   if (!profile) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         <EmptyState
           icon={UserRound}
           title="Profile unavailable"
           description="We could not find your profile information."
         />
-      </main>
+      </PageContainer>
     )
   }
 
+  const themeOptions: {
+    value: Theme
+    label: string
+    description: string
+    icon: typeof Sun
+  }[] = [
+    {
+      value: 'light',
+      label: 'Light',
+      description: 'Crisp high-contrast daylight workspace',
+      icon: Sun,
+    },
+    {
+      value: 'dark',
+      label: 'Dark',
+      description: 'Low-glare dark slate interface',
+      icon: Moon,
+    },
+    {
+      value: 'system',
+      label: 'System',
+      description: 'Automatically match your OS appearance',
+      icon: Monitor,
+    },
+  ]
+
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="mb-6 border-b pb-5">
-        <p className="text-muted-foreground text-sm">Account</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Profile</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Manage your personal information and account details.</p>
-      </div>
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Account"
+        title="Profile & Settings"
+        description="Manage your personal information, sign-in email, and interface preferences."
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <Card>
-          <CardHeader className="items-center text-center">
-            <Avatar className="mx-auto size-16">
-              <AvatarFallback className="text-lg">
-                {getInitials(profile.name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="mt-2 space-y-1">
-              <CardTitle className="text-lg">{profile.name}</CardTitle>
-              <CardDescription>{profile.email}</CardDescription>
-            </div>
-            <Badge variant="secondary" className="mx-auto">
-              Member
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Separator />
-            <div className="flex items-center gap-2 text-sm">
-              <Mail
-                className="text-muted-foreground size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span className="truncate">{profile.email}</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <CalendarDays
-                className="text-muted-foreground size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                Joined {format(new Date(profile.createdAt), 'MMM d, yyyy')}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+      <Tabs defaultValue="profile" className="space-y-5">
+        <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsTrigger value="profile">
+            <UserRound />
+            Profile
+          </TabsTrigger>
+          <TabsTrigger value="appearance">
+            <Palette />
+            Appearance
+          </TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Personal information</CardTitle>
-            <CardDescription>
-              Update your name or email address. Your email is used to sign in.
-            </CardDescription>
-          </CardHeader>
-
-          <form onSubmit={onSubmit} noValidate>
-            <CardContent className="space-y-5">
-              <FormField
-                id="name"
-                label="Full name"
-                error={errors.name?.message}
-                required
-              >
-                <Input
-                  id="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Ada Lovelace"
-                  aria-invalid={Boolean(errors.name)}
-                  aria-describedby={errors.name ? 'name-error' : undefined}
-                  {...register('name')}
-                />
-              </FormField>
-
-              <FormField
-                id="email"
-                label="Email"
-                error={errors.email?.message}
-                hint="Changing your email changes how you sign in."
-                required
-              >
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={
-                    errors.email ? 'email-error' : 'email-hint'
-                  }
-                  {...register('email')}
-                />
-              </FormField>
-
-              {formError ? (
-                <div
-                  role="alert"
-                  className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
-                >
-                  {formError}
+        <TabsContent value="profile">
+          <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <Card className="h-fit py-0">
+              <CardHeader className="items-center border-b py-6 text-center">
+                <UserAvatar name={profile.name} size="lg" />
+                <div className="mt-2 space-y-1">
+                  <CardTitle className="text-base">{profile.name}</CardTitle>
+                  <CardDescription className="truncate text-xs">
+                    {profile.email}
+                  </CardDescription>
                 </div>
-              ) : null}
-            </CardContent>
+                <Badge variant="secondary" className="mx-auto mt-1">
+                  Active Member
+                </Badge>
+              </CardHeader>
+              <CardContent className="px-5 py-2">
+                <DetailList>
+                  <DetailRow icon={Mail} label="Email">
+                    <span className="max-w-[160px] truncate text-xs font-normal">
+                      {profile.email}
+                    </span>
+                  </DetailRow>
+                  <DetailRow icon={CalendarDays} label="Joined">
+                    <span className="text-xs">
+                      {format(new Date(profile.createdAt), 'MMM d, yyyy')}
+                    </span>
+                  </DetailRow>
+                </DetailList>
+              </CardContent>
+            </Card>
 
-            <CardFooter className="mt-6 justify-end gap-2 border-t">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!isDirty || updateMutation.isPending}
-                onClick={() =>
-                  reset({
-                    name: profile.name,
-                    email: profile.email,
-                  })
-                }
-              >
-                Discard
-              </Button>
-              <Button
-                type="submit"
-                disabled={!isDirty || updateMutation.isPending}
-              >
-                {updateMutation.isPending ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <Save />
+            <Card className="py-0">
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-base">Personal information</CardTitle>
+                <CardDescription>
+                  Update your display name or email address used to sign in.
+                </CardDescription>
+              </CardHeader>
+
+              <form onSubmit={onSubmit} noValidate>
+                <CardContent className="space-y-4 p-5">
+                  <FormField
+                    id="name"
+                    label="Full name"
+                    error={errors.name?.message}
+                    required
+                  >
+                    <Input
+                      id="name"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Ada Lovelace"
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? 'name-error' : undefined}
+                      {...register('name')}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="email"
+                    label="Email"
+                    error={errors.email?.message}
+                    hint="Changing your email changes how you sign in."
+                    required
+                  >
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={
+                        errors.email ? 'email-error' : 'email-hint'
+                      }
+                      {...register('email')}
+                    />
+                  </FormField>
+
+                  <FormAlert message={formError} />
+                </CardContent>
+
+                <CardFooter className="justify-end gap-2 border-t py-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!isDirty || updateMutation.isPending}
+                    onClick={() =>
+                      reset({
+                        name: profile.name,
+                        email: profile.email,
+                      })
+                    }
+                  >
+                    Discard
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={!isDirty || updateMutation.isPending}
+                  >
+                    {updateMutation.isPending ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <Save />
+                    )}
+                    Save changes
+                  </Button>
+                </CardFooter>
+              </form>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="appearance">
+          <div className="space-y-6">
+            <Card className="py-0">
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-base">Theme</CardTitle>
+                <CardDescription>
+                  Choose how TeamFlow looks on this device.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 p-5 sm:grid-cols-3">
+                {themeOptions.map(
+                  ({ value, label, description, icon: Icon }) => {
+                    const active = theme === value
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => dispatch(setTheme(value))}
+                        aria-pressed={active}
+                        className={cn(
+                          'flex flex-col items-start rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                          active
+                            ? 'border-primary bg-accent/60'
+                            : 'hover:bg-muted/50',
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between">
+                          <Icon
+                            className={cn(
+                              'size-4',
+                              active ? 'text-primary' : 'text-muted-foreground',
+                            )}
+                          />
+                          {active ? (
+                            <Badge variant="default" className="text-[10px]">
+                              Active
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="mt-3 text-sm font-semibold">{label}</p>
+                        <p className="text-muted-foreground mt-0.5 text-xs">
+                          {description}
+                        </p>
+                      </button>
+                    )
+                  },
                 )}
-                Save changes
-              </Button>
-            </CardFooter>
-          </form>
-        </Card>
-      </div>
-    </main>
+              </CardContent>
+            </Card>
+
+            <Card className="py-0">
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-base">Navigation layout</CardTitle>
+                <CardDescription>
+                  Customize workspace sidebar behavior on desktop.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="sidebar-expanded-switch">
+                      Expanded sidebar
+                    </Label>
+                    <p className="text-muted-foreground text-xs">
+                      Show full workspace and project names in the left sidebar.
+                    </p>
+                  </div>
+                  <Switch
+                    id="sidebar-expanded-switch"
+                    checked={sidebarOpen}
+                    onCheckedChange={(checked) =>
+                      dispatch(setSidebarOpen(checked))
+                    }
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </PageContainer>
   )
 }

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
-import { FolderKanban, CalendarDays } from 'lucide-react'
-import { format } from 'date-fns'
+import { formatDistanceToNow } from 'date-fns'
+import { ArrowRight, FolderKanban, KanbanSquare } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -17,30 +19,55 @@ interface ProjectCardProps {
 
 export function ProjectCard({ project, workspaceId }: ProjectCardProps) {
   return (
-    <Link
-      to={`/workspaces/${workspaceId}/projects/${project.id}`}
-      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Card className="h-full transition-colors hover:bg-accent/40">
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-              <FolderKanban className="size-5" aria-hidden="true" />
-            </div>
-            <span className="text-muted-foreground rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium">
-              {project.key}
-            </span>
+    <Card className="hover:border-foreground/20 flex h-full flex-col justify-between gap-3 py-4 transition-colors">
+      <CardHeader className="px-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-md">
+            <FolderKanban className="size-4" aria-hidden="true" />
           </div>
-          <CardTitle className="mt-3 line-clamp-1 text-base">{project.name}</CardTitle>
-          <CardDescription className="line-clamp-2 min-h-10">
-            {project.description || 'No description provided.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-muted-foreground flex items-center gap-2 text-xs">
-          <CalendarDays className="size-3.5" aria-hidden="true" />
-          <span>Created {format(new Date(project.createdAt), 'MMM d, yyyy')}</span>
-        </CardContent>
-      </Card>
-    </Link>
+          <Badge variant="outline" className="font-mono text-[11px]">
+            {project.key}
+          </Badge>
+        </div>
+        <CardTitle className="mt-2.5 line-clamp-1 text-sm font-semibold">
+          <Link
+            to={`/workspaces/${workspaceId}/projects/${project.id}`}
+            className="hover:underline"
+          >
+            {project.name}
+          </Link>
+        </CardTitle>
+        <CardDescription className="line-clamp-2 min-h-9 text-xs leading-relaxed">
+          {project.description || 'No description provided.'}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="px-4">
+        <div className="flex items-center justify-between gap-2 border-t pt-3">
+          <span className="text-muted-foreground truncate text-[11px] tabular-nums">
+            Updated{' '}
+            {formatDistanceToNow(new Date(project.updatedAt), {
+              addSuffix: true,
+            })}
+          </span>
+          <div className="flex items-center gap-1">
+            <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+              <Link
+                to={`/workspaces/${workspaceId}/projects/${project.id}/issues`}
+              >
+                <KanbanSquare className="size-3.5" />
+                Board
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+              <Link to={`/workspaces/${workspaceId}/projects/${project.id}`}>
+                <ArrowRight className="size-3.5" />
+                <span className="sr-only">Open {project.name}</span>
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

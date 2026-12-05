@@ -83,7 +83,7 @@ export function useDeleteIssueComment(issueId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.issueComments(issueId),
       })
-      queryClient.removeQueries({
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.issue(issueId),
       })
       toast.success('Comment deleted successfully')

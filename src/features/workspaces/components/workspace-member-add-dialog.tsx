@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Loader2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
+import { FormAlert } from '@/components/common/form-alert'
 import { FormField } from '@/components/common/form-field'
 import { SearchableUserSelect } from '@/components/common/searchable-user-select'
 import { Button } from '@/components/ui/button'
@@ -121,11 +122,7 @@ function WorkspaceMemberAddForm({
         </Select>
       </FormField>
 
-      {formError ? (
-        <div role="alert" className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
-          {formError}
-        </div>
-      ) : null}
+      <FormAlert message={formError} />
 
       <DialogFooter>
         <Button type="button" variant="outline" disabled={addMutation.isPending} onClick={onClose}>
