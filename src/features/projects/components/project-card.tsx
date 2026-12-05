@@ -19,7 +19,7 @@ export function ProjectCard({ project, workspaceId }: ProjectCardProps) {
   return (
     <Link
       to={`/workspaces/${workspaceId}/projects/${project.id}`}
-      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Card className="h-full transition-colors hover:bg-accent/40">
         <CardHeader className="pb-3">

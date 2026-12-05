@@ -43,18 +43,14 @@ export function WorkspacesPage() {
   const workspaces = workspacesQuery.data ?? []
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="mb-6 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Workspaces</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Create and manage the spaces your team works in.
-          </p>
+          <p className="text-muted-foreground text-sm">TeamFlow</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Workspaces</h1>
+          <p className="text-muted-foreground mt-1 text-sm">Create and manage the spaces your team works in.</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus />
-          New workspace
-        </Button>
+        <Button onClick={() => setCreateOpen(true)}><Plus className="size-4" />Create workspace</Button>
       </div>
 
       {workspacesQuery.isLoading ? (

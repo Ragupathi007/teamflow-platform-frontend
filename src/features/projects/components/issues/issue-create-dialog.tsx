@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -27,7 +27,7 @@ const defaultValues: Values = { title: '', description: '', type: 'task', status
 export function IssueCreateDialog({ open, onOpenChange, projectId, members }: { open: boolean; onOpenChange: (open: boolean) => void; projectId: string; members: ProjectMember[] }) {
   const mutation = useCreateIssue(projectId)
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues })
-  const values = form.watch()
+  const values = (useWatch({ control: form.control }) ?? defaultValues) as Values
 
   const submit = form.handleSubmit(async (values) => {
     try {

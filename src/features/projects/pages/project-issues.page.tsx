@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { ArrowLeft, Plus, Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,7 @@ export function ProjectIssuesPage() {
 
   if (projectQuery.isError || !project) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
         <ErrorState
           message={projectQuery.isError ? toApiError(projectQuery.error).message : 'Project not found.'}
           onRetry={() => void projectQuery.refetch()}
@@ -78,18 +78,22 @@ export function ProjectIssuesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
-        <Link to={`/workspaces/${workspaceId}/projects/${projectId}`}><ArrowLeft />Project overview</Link>
-      </Button>
-
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-muted-foreground mb-1 text-sm">{project.name} ({project.key})</div>
-          <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
-          <p className="text-muted-foreground mt-1 text-sm">Track and manage work for this project.</p>
+    <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      <div className="mb-5 border-b pb-5">
+        <div className="text-muted-foreground mb-3 flex items-center gap-2 text-sm">
+          <Link to={`/workspaces/${workspaceId}`} className="hover:text-foreground hover:underline">Workspace</Link>
+          <span>/</span>
+          <Link to={`/workspaces/${workspaceId}/projects/${projectId}`} className="hover:text-foreground hover:underline">{project.name}</Link>
+          <span>/</span>
+          <span className="text-foreground">Issues</span>
         </div>
-        {canManage ? <Button onClick={() => setCreateOpen(true)}><Plus />Create issue</Button> : null}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Issues</h1>
+            <p className="text-muted-foreground mt-1 text-sm">Track, filter, and update work for {project.key}.</p>
+          </div>
+          {canManage ? <Button onClick={() => setCreateOpen(true)}><Plus className="size-4" />Create issue</Button> : null}
+        </div>
       </div>
 
       <Card>

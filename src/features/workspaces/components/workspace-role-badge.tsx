@@ -3,8 +3,8 @@ import type { WorkspaceRole } from '../workspaces.types'
 
 const roleConfig = {
   owner: { label: 'Owner', variant: 'default' },
-  admin: { label: 'Admin', variant: 'warning' },
-  member: { label: 'Member', variant: 'secondary' },
+  admin: { label: 'Admin', variant: 'secondary' },
+  member: { label: 'Member', variant: 'outline' },
 } as const
 
 interface WorkspaceRoleBadgeProps {

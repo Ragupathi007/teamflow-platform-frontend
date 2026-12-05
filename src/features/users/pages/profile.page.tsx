@@ -108,7 +108,7 @@ export function ProfilePage() {
 
   if (!currentUser || userQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <LoadingState label="Loading profile..." />
       </main>
     )
@@ -116,7 +116,7 @@ export function ProfilePage() {
 
   if (userQuery.isError) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <ErrorState
           message={toApiError(userQuery.error).message}
           onRetry={() => void userQuery.refetch()}
@@ -127,7 +127,7 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <EmptyState
           icon={UserRound}
           title="Profile unavailable"
@@ -138,12 +138,11 @@ export function ProfilePage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Manage your personal information and account details.
-        </p>
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="mb-6 border-b pb-5">
+        <p className="text-muted-foreground text-sm">Account</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Profile</h1>
+        <p className="text-muted-foreground mt-1 text-sm">Manage your personal information and account details.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">

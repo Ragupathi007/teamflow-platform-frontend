@@ -34,10 +34,10 @@ export function WorkspaceCard({
   const canDelete = workspace.role === 'owner'
 
   return (
-    <Card className="group hover:border-primary/30 relative transition-all hover:shadow-md">
+    <Card className="group relative transition-shadow hover:shadow-[0_2px_6px_rgba(9,30,66,0.12)]">
       <Link
         to={`/workspaces/${workspace.id}`}
-        className="focus-visible:ring-ring absolute inset-0 z-0 rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-ring absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
         aria-label={`Open ${workspace.name}`}
       />
 

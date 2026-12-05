@@ -84,7 +84,7 @@ export function WorkspaceDetailPage() {
 
   if (!workspaceId) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {backLink}
         <ErrorState message="Workspace not found." />
       </main>
@@ -93,7 +93,7 @@ export function WorkspaceDetailPage() {
 
   if (workspaceQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {backLink}
         <LoadingState label="Loading workspace..." />
       </main>
@@ -102,7 +102,7 @@ export function WorkspaceDetailPage() {
 
   if (workspaceQuery.isError || !workspace) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {backLink}
         <ErrorState
           message={
@@ -119,12 +119,12 @@ export function WorkspaceDetailPage() {
   const projects = projectsQuery.data ?? []
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       {backLink}
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-6 flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-4">
-          <div className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-xl">
+          <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-lg">
             <Building2 className="size-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">
