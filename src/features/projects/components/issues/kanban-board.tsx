@@ -1,10 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -12,10 +11,10 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { ISSUE_STATUSES } from '../../issues.constants'
 import { useUpdateIssueStatus } from '../../issues.hooks'
 import type { Issue, IssueStatus } from '../../issues.types'
 import type { ProjectMember } from '../../project-members.types'
-import { ISSUE_STATUSES } from '../../issues.constants'
 import { KanbanCardSurface } from './kanban-card'
 import { KanbanColumn } from './kanban-column'
 
@@ -45,13 +44,11 @@ export function KanbanBoard({
   const [pendingIssueIds, setPendingIssueIds] = useState<Set<string>>(
     () => new Set(),
   )
+  const lastDragEndRef = useRef<number>(0)
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 160, tolerance: 6 },
+      activationConstraint: { distance: 8 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -83,6 +80,16 @@ export function KanbanBoard({
       members.find((m) => m.userId === activeIssue.assigneeId)?.name ?? null
     )
   }, [activeIssue, members])
+
+  const handleSelectIssue = useCallback(
+    (issueId: string) => {
+      if (Date.now() - lastDragEndRef.current < 150) {
+        return
+      }
+      onSelectIssue(issueId)
+    },
+    [onSelectIssue],
+  )
 
   const moveIssueToStatus = useCallback(
     (issueId: string, targetStatus: IssueStatus) => {
@@ -121,6 +128,7 @@ export function KanbanBoard({
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
+    lastDragEndRef.current = Date.now()
     setActiveIssueId(null)
     if (!canManage || !event.over) {
       return
@@ -136,6 +144,7 @@ export function KanbanBoard({
   }
 
   const handleDragCancel = () => {
+    lastDragEndRef.current = Date.now()
     setActiveIssueId(null)
   }
 
@@ -157,7 +166,7 @@ export function KanbanBoard({
             members={members}
             canManage={canManage}
             pendingIssueIds={pendingIssueIds}
-            onSelectIssue={onSelectIssue}
+            onSelectIssue={handleSelectIssue}
             onMoveStatus={moveIssueToStatus}
             onCreateInStatus={onCreateInStatus}
           />

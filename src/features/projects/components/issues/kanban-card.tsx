@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities'
 import {
   ArrowRightLeft,
   Check,
+  GripVertical,
   Loader2,
   MoreHorizontal,
   UserX,
@@ -23,14 +24,14 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import type { Issue, IssueStatus } from '../../issues.types'
-import type { ProjectMember } from '../../project-members.types'
 import {
   ISSUE_PRIORITY_META,
   ISSUE_STATUSES,
   ISSUE_STATUS_META,
   ISSUE_TYPE_META,
 } from '../../issues.constants'
+import type { Issue, IssueStatus } from '../../issues.types'
+import type { ProjectMember } from '../../project-members.types'
 import { IssuePriorityBadge } from './issue-badges'
 
 interface KanbanCardProps {
@@ -53,6 +54,7 @@ interface KanbanCardSurfaceProps {
   isOverlay?: boolean
   onSelect?: (issueId: string) => void
   onMoveStatus?: (issueId: string, status: IssueStatus) => void
+  keyboardDragProps?: Record<string, unknown>
 }
 
 export function KanbanCardSurface({
@@ -65,28 +67,59 @@ export function KanbanCardSurface({
   isOverlay = false,
   onSelect,
   onMoveStatus,
+  keyboardDragProps,
 }: KanbanCardSurfaceProps) {
   const typeMeta = ISSUE_TYPE_META[issue.type]
   const TypeIcon = typeMeta.icon
   const priorityMeta = ISSUE_PRIORITY_META[issue.priority]
   const PriorityIcon = priorityMeta.icon
 
+  const handleOpen = () => {
+    if (isDragging || isOverlay) return
+    onSelect?.(issue.id)
+  }
+
   return (
     <div
+      onClick={handleOpen}
       className={cn(
         'bg-card group relative rounded-md border p-3 text-left transition-colors select-none',
-        !isOverlay && 'hover:border-foreground/25',
+        !isOverlay && 'hover:border-foreground/25 cursor-pointer',
         isDragging && 'opacity-40',
         isOverlay && 'border-primary/50 shadow-lg ring-2 ring-primary/15',
         isPending && 'opacity-80',
       )}
     >
-      {/* Top Row: Issue Key + Type + Quick Move Menu */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Full-card accessible keyboard trigger (no nested interactive children) */}
+      {!isOverlay ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleOpen()
+          }}
+          aria-label={`Open ${projectKey}-${issue.issueNumber}: ${issue.title}`}
+          className="focus-visible:ring-ring absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:outline-none"
+        />
+      ) : null}
+
+      {/* Top Row: Drag Handle + Type + Issue Key + Quick Move Menu */}
+      <div className="pointer-events-none relative z-10 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
+          {canManage && !isOverlay && keyboardDragProps ? (
+            <button
+              type="button"
+              {...keyboardDragProps}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Reorder or move ${projectKey}-${issue.issueNumber}`}
+              className="text-muted-foreground/60 hover:text-foreground pointer-events-auto -ml-1 flex size-5 shrink-0 cursor-grab items-center justify-center rounded active:cursor-grabbing"
+            >
+              <GripVertical className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="flex shrink-0 items-center">
+              <span className="pointer-events-auto flex shrink-0 items-center">
                 <TypeIcon
                   className={cn('size-3.5', typeMeta.iconClass)}
                   aria-hidden="true"
@@ -107,62 +140,60 @@ export function KanbanCardSurface({
         </div>
 
         {canManage && !isOverlay && onMoveStatus ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-foreground size-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                aria-label={`Actions for ${projectKey}-${issue.issueNumber}`}
-                onPointerDown={(e) => e.stopPropagation()}
+          <div className="pointer-events-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground hover:text-foreground size-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  aria-label={`Actions for ${projectKey}-${issue.issueNumber}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs">
-                <ArrowRightLeft className="size-3" />
-                Move to status
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {ISSUE_STATUSES.map((status) => {
-                const meta = ISSUE_STATUS_META[status]
-                const isCurrent = issue.status === status
-                return (
-                  <DropdownMenuItem
-                    key={status}
-                    disabled={isCurrent || isPending}
-                    onSelect={() => onMoveStatus(issue.id, status)}
-                  >
-                    <span
-                      className={cn('size-2 rounded-full', meta.dotClass)}
-                    />
-                    <span>{meta.label}</span>
-                    {isCurrent ? <Check className="ml-auto size-3.5" /> : null}
-                  </DropdownMenuItem>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuLabel className="flex items-center gap-1.5 text-xs">
+                  <ArrowRightLeft className="size-3" />
+                  Move to status
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {ISSUE_STATUSES.map((status) => {
+                  const meta = ISSUE_STATUS_META[status]
+                  const isCurrent = issue.status === status
+                  return (
+                    <DropdownMenuItem
+                      key={status}
+                      disabled={isCurrent || isPending}
+                      onSelect={() => onMoveStatus(issue.id, status)}
+                    >
+                      <span
+                        className={cn('size-2 rounded-full', meta.dotClass)}
+                      />
+                      <span>{meta.label}</span>
+                      {isCurrent ? <Check className="ml-auto size-3.5" /> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         ) : null}
       </div>
 
-      {/* Title (clickable to open issue details) */}
-      <button
-        type="button"
-        onClick={() => onSelect?.(issue.id)}
-        className="focus-visible:ring-ring mt-2 block w-full rounded text-left text-sm leading-snug font-medium text-foreground focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <span className="line-clamp-2">{issue.title}</span>
-      </button>
+      {/* Title */}
+      <p className="text-foreground pointer-events-none relative z-10 mt-2 line-clamp-2 text-sm leading-snug font-medium">
+        {issue.title}
+      </p>
 
       {/* Bottom Row: Priority + Assignee */}
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="pointer-events-none relative z-10 mt-3 flex items-center justify-between gap-2">
         {isOverlay ? (
           <IssuePriorityBadge priority={issue.priority} />
         ) : (
@@ -180,7 +211,7 @@ export function KanbanCardSurface({
         {assigneeName ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="flex items-center">
+              <span className="pointer-events-auto flex items-center">
                 <UserAvatar
                   name={assigneeName}
                   size="xs"
@@ -193,7 +224,7 @@ export function KanbanCardSurface({
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="bg-muted text-muted-foreground flex size-6 items-center justify-center rounded-full">
+              <span className="bg-muted text-muted-foreground pointer-events-auto flex size-6 items-center justify-center rounded-full">
                 <UserX className="size-3" aria-hidden="true" />
               </span>
             </TooltipTrigger>
@@ -233,12 +264,12 @@ export function KanbanCard({
     <div
       ref={setNodeRef}
       style={style}
-      {...(canManage && !isPending ? listeners : {})}
-      {...(canManage && !isPending ? attributes : {})}
-      className={cn(
-        'touch-manipulation outline-none',
-        canManage && !isPending && 'cursor-grab active:cursor-grabbing',
-      )}
+      onPointerDown={
+        canManage && !isPending
+          ? (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement>)
+          : undefined
+      }
+      className="touch-manipulation"
     >
       <KanbanCardSurface
         issue={issue}
@@ -249,6 +280,14 @@ export function KanbanCard({
         isDragging={isDragging}
         onSelect={onSelect}
         onMoveStatus={onMoveStatus}
+        keyboardDragProps={
+          canManage && !isPending
+            ? {
+                ...attributes,
+                onKeyDown: listeners?.onKeyDown,
+              }
+            : undefined
+        }
       />
     </div>
   )

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { Link, useMatch, useNavigate, useParams } from 'react-router-dom'
 import {
   Building2,
   Check,
@@ -42,6 +42,57 @@ interface AppSidebarProps {
   onNavigate?: () => void
 }
 
+interface SidebarNavItemProps {
+  to: string
+  end?: boolean
+  isActive?: boolean
+  isCompact: boolean
+  label: string
+  icon: ReactNode
+  onClick?: () => void
+}
+
+function SidebarNavItem({
+  to,
+  end = false,
+  isActive: isActiveOverride,
+  isCompact,
+  label,
+  icon,
+  onClick,
+}: SidebarNavItemProps) {
+  const matched = useMatch({ path: to, end })
+  const isActive = isActiveOverride ?? Boolean(matched)
+
+  const link = (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
+        isCompact && 'justify-center px-2',
+        isActive
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+      )}
+    >
+      {icon}
+      {!isCompact ? <span className="truncate">{label}</span> : null}
+    </Link>
+  )
+
+  if (!isCompact) {
+    return link
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function AppSidebar({
   collapsed = false,
   mobile = false,
@@ -60,14 +111,36 @@ export function AppSidebar({
   const projects = projectsQuery.data ?? []
   const isCompact = collapsed && !mobile
 
-  const navItemClass = (isActive: boolean) =>
-    cn(
-      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-      isCompact && 'justify-center px-2',
-      isActive
-        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-    )
+  const switcherButton = (
+    <PopoverTrigger asChild>
+      <Button
+        variant="outline"
+        role="combobox"
+        aria-expanded={switcherOpen}
+        aria-label="Switch workspace"
+        className={cn(
+          'bg-background h-9 w-full font-medium',
+          isCompact ? 'justify-center px-0' : 'justify-between px-2.5',
+        )}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="bg-primary/10 text-primary flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold uppercase">
+            {activeWorkspace?.name?.slice(0, 2) ?? (
+              <Building2 className="size-3.5" />
+            )}
+          </span>
+          {!isCompact ? (
+            <span className="truncate text-sm">
+              {activeWorkspace?.name ?? 'Select workspace'}
+            </span>
+          ) : null}
+        </span>
+        {!isCompact ? (
+          <ChevronsUpDown className="text-muted-foreground size-3.5 shrink-0" />
+        ) : null}
+      </Button>
+    </PopoverTrigger>
+  )
 
   return (
     <aside
@@ -97,7 +170,7 @@ export function AppSidebar({
           </div>
           {!isCompact ? (
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold leading-none tracking-tight">
+              <div className="truncate text-sm leading-none font-semibold tracking-tight">
                 TeamFlow
               </div>
               <div className="text-muted-foreground mt-0.5 truncate text-[11px]">
@@ -116,44 +189,21 @@ export function AppSidebar({
           </p>
         ) : null}
         <Popover open={switcherOpen} onOpenChange={setSwitcherOpen}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={switcherOpen}
-                  aria-label="Switch workspace"
-                  className={cn(
-                    'bg-background h-9 w-full font-medium',
-                    isCompact ? 'justify-center px-0' : 'justify-between px-2.5',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="bg-primary/10 text-primary flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold uppercase">
-                      {activeWorkspace?.name?.slice(0, 2) ?? (
-                        <Building2 className="size-3.5" />
-                      )}
-                    </span>
-                    {!isCompact ? (
-                      <span className="truncate text-sm">
-                        {activeWorkspace?.name ?? 'Select workspace'}
-                      </span>
-                    ) : null}
-                  </span>
-                  {!isCompact ? (
-                    <ChevronsUpDown className="text-muted-foreground size-3.5 shrink-0" />
-                  ) : null}
-                </Button>
-              </PopoverTrigger>
-            </TooltipTrigger>
-            {isCompact ? (
+          {isCompact ? (
+            <Tooltip>
+              <TooltipTrigger asChild>{switcherButton}</TooltipTrigger>
               <TooltipContent side="right">
                 {activeWorkspace?.name ?? 'Switch workspace'}
               </TooltipContent>
-            ) : null}
-          </Tooltip>
-          <PopoverContent className="w-64 p-0" align="start" side={isCompact ? 'right' : 'bottom'}>
+            </Tooltip>
+          ) : (
+            switcherButton
+          )}
+          <PopoverContent
+            className="w-64 p-0"
+            align="start"
+            side={isCompact ? 'right' : 'bottom'}
+          >
             <Command>
               <CommandInput placeholder="Find workspace..." />
               <CommandList>
@@ -205,44 +255,27 @@ export function AppSidebar({
       </div>
 
       {/* Scrollable Navigation */}
-      <ScrollArea className="min-h-0 flex-1">
+      <ScrollArea className="min-h-0 flex-1 overflow-hidden">
         <nav
           aria-label="Primary"
           className={cn('space-y-5 p-2.5', isCompact && 'px-2')}
         >
           <div className="space-y-0.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <NavLink
-                  to="/dashboard"
-                  onClick={onNavigate}
-                  className={({ isActive }) => navItemClass(isActive)}
-                >
-                  <LayoutDashboard className="size-4 shrink-0" />
-                  {!isCompact ? <span>For you</span> : null}
-                </NavLink>
-              </TooltipTrigger>
-              {isCompact ? (
-                <TooltipContent side="right">For you</TooltipContent>
-              ) : null}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <NavLink
-                  to="/workspaces"
-                  end
-                  onClick={onNavigate}
-                  className={({ isActive }) => navItemClass(isActive)}
-                >
-                  <Building2 className="size-4 shrink-0" />
-                  {!isCompact ? <span>Workspaces</span> : null}
-                </NavLink>
-              </TooltipTrigger>
-              {isCompact ? (
-                <TooltipContent side="right">Workspaces</TooltipContent>
-              ) : null}
-            </Tooltip>
+            <SidebarNavItem
+              to="/dashboard"
+              isCompact={isCompact}
+              label="For you"
+              icon={<LayoutDashboard className="size-4 shrink-0" />}
+              onClick={onNavigate}
+            />
+            <SidebarNavItem
+              to="/workspaces"
+              end
+              isCompact={isCompact}
+              label="Workspaces"
+              icon={<Building2 className="size-4 shrink-0" />}
+              onClick={onNavigate}
+            />
           </div>
 
           {/* Active Project Context */}
@@ -256,40 +289,21 @@ export function AppSidebar({
                 <Separator className="my-2" />
               )}
               <div className="space-y-0.5">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <NavLink
-                      to={`/workspaces/${params.workspaceId}/projects/${params.projectId}/issues`}
-                      onClick={onNavigate}
-                      className={({ isActive }) => navItemClass(isActive)}
-                    >
-                      <KanbanSquare className="size-4 shrink-0" />
-                      {!isCompact ? <span>Issues Board</span> : null}
-                    </NavLink>
-                  </TooltipTrigger>
-                  {isCompact ? (
-                    <TooltipContent side="right">Issues Board</TooltipContent>
-                  ) : null}
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <NavLink
-                      to={`/workspaces/${params.workspaceId}/projects/${params.projectId}`}
-                      end
-                      onClick={onNavigate}
-                      className={({ isActive }) => navItemClass(isActive)}
-                    >
-                      <FolderKanban className="size-4 shrink-0" />
-                      {!isCompact ? <span>Project Overview</span> : null}
-                    </NavLink>
-                  </TooltipTrigger>
-                  {isCompact ? (
-                    <TooltipContent side="right">
-                      Project Overview
-                    </TooltipContent>
-                  ) : null}
-                </Tooltip>
+                <SidebarNavItem
+                  to={`/workspaces/${params.workspaceId}/projects/${params.projectId}/issues`}
+                  isCompact={isCompact}
+                  label="Issues Board"
+                  icon={<KanbanSquare className="size-4 shrink-0" />}
+                  onClick={onNavigate}
+                />
+                <SidebarNavItem
+                  to={`/workspaces/${params.workspaceId}/projects/${params.projectId}`}
+                  end
+                  isCompact={isCompact}
+                  label="Project Overview"
+                  icon={<FolderKanban className="size-4 shrink-0" />}
+                  onClick={onNavigate}
+                />
               </div>
             </div>
           ) : null}
@@ -322,32 +336,21 @@ export function AppSidebar({
                 ) : null
               ) : (
                 <div className="space-y-0.5">
-                  {projects.slice(0, 8).map((project) => {
-                    const isCurrent = params.projectId === project.id
-                    return (
-                      <Tooltip key={project.id}>
-                        <TooltipTrigger asChild>
-                          <Link
-                            to={`/workspaces/${activeWorkspace.id}/projects/${project.id}/issues`}
-                            onClick={onNavigate}
-                            className={navItemClass(isCurrent)}
-                          >
-                            <span className="bg-muted text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-semibold">
-                              {project.key.slice(0, 3)}
-                            </span>
-                            {!isCompact ? (
-                              <span className="truncate">{project.name}</span>
-                            ) : null}
-                          </Link>
-                        </TooltipTrigger>
-                        {isCompact ? (
-                          <TooltipContent side="right">
-                            {project.name} ({project.key})
-                          </TooltipContent>
-                        ) : null}
-                      </Tooltip>
-                    )
-                  })}
+                  {projects.slice(0, 8).map((project) => (
+                    <SidebarNavItem
+                      key={project.id}
+                      to={`/workspaces/${activeWorkspace.id}/projects/${project.id}/issues`}
+                      isActive={params.projectId === project.id}
+                      isCompact={isCompact}
+                      label={project.name}
+                      icon={
+                        <span className="bg-muted text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-semibold">
+                          {project.key.slice(0, 3)}
+                        </span>
+                      }
+                      onClick={onNavigate}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -357,21 +360,13 @@ export function AppSidebar({
 
       {/* Bottom Account Link */}
       <div className={cn('shrink-0 border-t p-2.5', isCompact && 'px-2')}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <NavLink
-              to="/profile"
-              onClick={onNavigate}
-              className={({ isActive }) => navItemClass(isActive)}
-            >
-              <UserRound className="size-4 shrink-0" />
-              {!isCompact ? <span>Profile &amp; Settings</span> : null}
-            </NavLink>
-          </TooltipTrigger>
-          {isCompact ? (
-            <TooltipContent side="right">Profile &amp; Settings</TooltipContent>
-          ) : null}
-        </Tooltip>
+        <SidebarNavItem
+          to="/profile"
+          isCompact={isCompact}
+          label="Profile & Settings"
+          icon={<UserRound className="size-4 shrink-0" />}
+          onClick={onNavigate}
+        />
       </div>
     </aside>
   )

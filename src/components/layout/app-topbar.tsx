@@ -221,6 +221,7 @@ export function AppTopbar({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="relative"
               aria-label="Change theme"
             >
               <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
