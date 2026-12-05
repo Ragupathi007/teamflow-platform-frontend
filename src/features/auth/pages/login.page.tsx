@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { FormAlert } from '@/components/common/form-alert'
 import { FormField } from '@/components/common/form-field'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -68,13 +69,13 @@ export function LoginPage() {
         </p>
       }
     >
-      <form onSubmit={onSubmit} noValidate className="space-y-5">
-        <FormField id="email" label="Email" error={errors.email?.message}>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <FormField id="email" label="Email" error={errors.email?.message} required>
           <Input
             id="email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder="you@company.com"
             aria-invalid={Boolean(errors.email)}
             aria-describedby={errors.email ? 'email-error' : undefined}
             {...register('email')}
@@ -85,6 +86,7 @@ export function LoginPage() {
           id="password"
           label="Password"
           error={errors.password?.message}
+          required
         >
           <PasswordInput
             id="password"
@@ -96,42 +98,25 @@ export function LoginPage() {
           />
         </FormField>
 
-        <div className="flex items-center justify-between gap-3">
-          <label
-            htmlFor="remember"
-            className="flex cursor-pointer items-center gap-2 text-sm"
-          >
-            <Controller
-              control={control}
-              name="remember"
-              render={({ field }) => (
-                <Checkbox
-                  id="remember"
-                  checked={field.value}
-                  onCheckedChange={(checked) =>
-                    field.onChange(checked === true)
-                  }
-                />
-              )}
-            />
-            Remember me
-          </label>
-          <span
-            className="text-muted-foreground text-xs"
-            title="Password reset is not available yet"
-          >
-            Forgot password? Coming soon
-          </span>
-        </div>
+        <label
+          htmlFor="remember"
+          className="flex cursor-pointer items-center gap-2 pt-0.5 text-sm select-none"
+        >
+          <Controller
+            control={control}
+            name="remember"
+            render={({ field }) => (
+              <Checkbox
+                id="remember"
+                checked={field.value}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+              />
+            )}
+          />
+          <span>Keep me signed in</span>
+        </label>
 
-        {formError ? (
-          <div
-            role="alert"
-            className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
-          >
-            {formError}
-          </div>
-        ) : null}
+        <FormAlert message={formError} />
 
         <Button
           type="submit"

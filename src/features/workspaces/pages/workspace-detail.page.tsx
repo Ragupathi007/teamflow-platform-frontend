@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import {
@@ -10,11 +10,15 @@ import {
   Hash,
   Pencil,
   Plus,
+  Settings,
   ShieldCheck,
   Trash2,
-  type LucideIcon,
+  Users,
 } from 'lucide-react'
+import { DetailList, DetailRow } from '@/components/common/detail-list'
 import { EmptyState } from '@/components/common/empty-state'
+import { PageContainer } from '@/components/common/page-container'
+import { PageHeader } from '@/components/common/page-header'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
 import { Button } from '@/components/ui/button'
@@ -25,7 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { ProjectCard } from '@/features/projects/components/project-card'
 import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
@@ -36,24 +40,6 @@ import { WorkspaceFormDialog } from '../components/workspace-form-dialog'
 import { WorkspaceMembersCard } from '../components/workspace-members-card'
 import { WorkspaceRoleBadge } from '../components/workspace-role-badge'
 import { useWorkspace, useWorkspaces } from '../workspaces.hooks'
-
-interface DetailRowProps {
-  icon: LucideIcon
-  label: string
-  children: ReactNode
-}
-
-function DetailRow({ icon: Icon, label, children }: DetailRowProps) {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <span className="text-muted-foreground flex items-center gap-2">
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        {label}
-      </span>
-      <span className="text-right font-medium">{children}</span>
-    </div>
-  )
-}
 
 export function WorkspaceDetailPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
@@ -67,7 +53,9 @@ export function WorkspaceDetailPage() {
   const [createProjectOpen, setCreateProjectOpen] = useState(false)
 
   const workspace = workspaceQuery.data
-  const membership = workspacesQuery.data?.find((item) => item.id === workspaceId)
+  const membership = workspacesQuery.data?.find(
+    (item) => item.id === workspaceId,
+  )
   const role = membership?.role
   const canEdit = role === 'owner' || role === 'admin'
   const canDelete = role === 'owner'
@@ -77,32 +65,32 @@ export function WorkspaceDetailPage() {
     <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
       <Link to="/workspaces">
         <ArrowLeft />
-        Workspaces
+        All workspaces
       </Link>
     </Button>
   )
 
   if (!workspaceId) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         {backLink}
         <ErrorState message="Workspace not found." />
-      </main>
+      </PageContainer>
     )
   }
 
   if (workspaceQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         {backLink}
         <LoadingState label="Loading workspace..." />
-      </main>
+      </PageContainer>
     )
   }
 
   if (workspaceQuery.isError || !workspace) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <PageContainer>
         {backLink}
         <ErrorState
           message={
@@ -112,151 +100,204 @@ export function WorkspaceDetailPage() {
           }
           onRetry={() => void workspaceQuery.refetch()}
         />
-      </main>
+      </PageContainer>
     )
   }
 
   const projects = projectsQuery.data ?? []
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <PageContainer>
       {backLink}
 
-      <div className="mb-6 flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-start gap-4">
-          <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-lg">
-            <Building2 className="size-6" aria-hidden="true" />
+      <PageHeader
+        leading={
+          <div className="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-lg">
+            <Building2 className="size-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{workspace.name}</h1>
-              {role ? <WorkspaceRoleBadge role={role} /> : null}
-            </div>
-            <p className="text-muted-foreground mt-1 font-mono text-xs">/{workspace.slug}</p>
-          </div>
-        </div>
+        }
+        title={workspace.name}
+        description={workspace.description || `Workspace /${workspace.slug}`}
+        badge={role ? <WorkspaceRoleBadge role={role} /> : undefined}
+        actions={
+          <>
+            {canCreateProject ? (
+              <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
+                <Plus />
+                New project
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil />
+                Edit
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 />
+                Delete
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          {canEdit ? (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil />
-              Edit
-            </Button>
-          ) : null}
-          {canDelete ? (
-            <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 />
-              Delete
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <Tabs defaultValue="projects" className="space-y-5">
+        <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsTrigger value="projects">
+            <FolderKanban />
+            Projects ({projects.length})
+          </TabsTrigger>
+          <TabsTrigger value="members">
+            <Users />
+            Members
+          </TabsTrigger>
+          <TabsTrigger value="settings">
+            <Settings />
+            Details &amp; Settings
+          </TabsTrigger>
+        </TabsList>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Card>
-          <CardHeader>
-            <CardTitle>About this workspace</CardTitle>
-            <CardDescription>A shared space for your team&apos;s projects.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p
-              className={
-                workspace.description
-                  ? 'text-sm leading-relaxed whitespace-pre-line'
-                  : 'text-muted-foreground text-sm italic'
+        <TabsContent value="projects">
+          {projectsQuery.isLoading ? (
+            <LoadingState label="Loading projects..." />
+          ) : projectsQuery.isError ? (
+            <ErrorState
+              message={toApiError(projectsQuery.error).message}
+              onRetry={() => void projectsQuery.refetch()}
+            />
+          ) : projects.length === 0 ? (
+            <EmptyState
+              icon={FolderKanban}
+              title="No projects yet"
+              description={
+                canCreateProject
+                  ? 'Create the first project to start organizing issues on a Kanban board.'
+                  : 'Projects created by workspace admins will appear here.'
               }
-            >
-              {workspace.description || 'No description provided.'}
-            </p>
-          </CardContent>
-        </Card>
+              action={
+                canCreateProject ? (
+                  <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
+                    <Plus />
+                    Create project
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {projects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  workspaceId={workspace.id}
+                />
+              ))}
+            </div>
+          )}
+        </TabsContent>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Workspace details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <DetailRow icon={Hash} label="Slug">
-              <span className="font-mono text-xs">/{workspace.slug}</span>
-            </DetailRow>
-            <Separator />
-            <DetailRow icon={ShieldCheck} label="Your role">
-              {role ? <WorkspaceRoleBadge role={role} /> : <span className="text-muted-foreground">Unavailable</span>}
-            </DetailRow>
-            <Separator />
-            <DetailRow icon={CalendarDays} label="Created">
-              {format(new Date(workspace.createdAt), 'MMM d, yyyy')}
-            </DetailRow>
-            <Separator />
-            <DetailRow icon={Clock3} label="Last updated">
-              {format(new Date(workspace.updatedAt), 'MMM d, yyyy')}
-            </DetailRow>
-          </CardContent>
-        </Card>
-      </div>
-
-      <section className="mt-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">Projects</h2>
-            <p className="text-muted-foreground text-sm">Projects in this workspace.</p>
-          </div>
-          {canCreateProject ? (
-            <Button onClick={() => setCreateProjectOpen(true)}>
-              <Plus />
-              New project
-            </Button>
-          ) : null}
-        </div>
-
-        {projectsQuery.isLoading ? <LoadingState label="Loading projects..." /> : null}
-        {projectsQuery.isError ? (
-          <ErrorState
-            message={toApiError(projectsQuery.error).message}
-            onRetry={() => void projectsQuery.refetch()}
+        <TabsContent value="members">
+          <WorkspaceMembersCard
+            workspaceId={workspace.id}
+            currentUserRole={role}
+            currentUserId={currentUser?.id}
           />
-        ) : null}
-        {!projectsQuery.isLoading && !projectsQuery.isError && projects.length === 0 ? (
-          <EmptyState
-            icon={FolderKanban}
-            title="No projects yet"
-            description={
-              canCreateProject
-                ? 'Create the first project to start organizing work.'
-                : 'Projects created by workspace admins will appear here.'
-            }
-            action={
-              canCreateProject ? (
-                <Button onClick={() => setCreateProjectOpen(true)}>
-                  <Plus />
-                  Create project
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : null}
-        {!projectsQuery.isLoading && !projectsQuery.isError && projects.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} workspaceId={workspace.id} />
-            ))}
+        </TabsContent>
+
+        <TabsContent value="settings">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <Card className="py-0">
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-base">About this workspace</CardTitle>
+                <CardDescription>
+                  General information and description visible to workspace
+                  members.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-5">
+                <p
+                  className={
+                    workspace.description
+                      ? 'text-sm leading-relaxed whitespace-pre-line'
+                      : 'text-muted-foreground text-sm italic'
+                  }
+                >
+                  {workspace.description || 'No description provided.'}
+                </p>
+
+                {canEdit || canDelete ? (
+                  <div className="mt-6 flex flex-wrap gap-2 border-t pt-4">
+                    {canEdit ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditOpen(true)}
+                      >
+                        <Pencil />
+                        Edit workspace details
+                      </Button>
+                    ) : null}
+                    {canDelete ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2 />
+                        Delete workspace
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <Card className="py-0">
+              <CardHeader className="border-b py-4">
+                <CardTitle className="text-base">Metadata</CardTitle>
+              </CardHeader>
+              <CardContent className="px-5 py-2">
+                <DetailList>
+                  <DetailRow icon={Hash} label="Slug">
+                    <span className="font-mono text-xs">/{workspace.slug}</span>
+                  </DetailRow>
+                  <DetailRow icon={ShieldCheck} label="Your role">
+                    {role ? (
+                      <WorkspaceRoleBadge role={role} />
+                    ) : (
+                      <span className="text-muted-foreground">Unavailable</span>
+                    )}
+                  </DetailRow>
+                  <DetailRow icon={CalendarDays} label="Created">
+                    {format(new Date(workspace.createdAt), 'MMM d, yyyy')}
+                  </DetailRow>
+                  <DetailRow icon={Clock3} label="Updated">
+                    {format(new Date(workspace.updatedAt), 'MMM d, yyyy')}
+                  </DetailRow>
+                </DetailList>
+              </CardContent>
+            </Card>
           </div>
-        ) : null}
-      </section>
+        </TabsContent>
+      </Tabs>
 
-      <div className="mt-6">
-        <WorkspaceMembersCard
-          workspaceId={workspace.id}
-          currentUserRole={role}
-          currentUserId={currentUser?.id}
-        />
-      </div>
-
-      <WorkspaceFormDialog open={editOpen} onOpenChange={setEditOpen} workspace={workspace} />
+      <WorkspaceFormDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        workspace={workspace}
+      />
       <WorkspaceDeleteDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -268,6 +309,6 @@ export function WorkspaceDetailPage() {
         onOpenChange={setCreateProjectOpen}
         workspaceId={workspace.id}
       />
-    </main>
+    </PageContainer>
   )
 }

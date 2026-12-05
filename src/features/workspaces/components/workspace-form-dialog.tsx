@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, Plus, Save } from 'lucide-react'
 import { toast } from 'sonner'
+import { FormAlert } from '@/components/common/form-alert'
 import { FormField } from '@/components/common/form-field'
 import { Button } from '@/components/ui/button'
 import {
@@ -197,14 +198,7 @@ export function WorkspaceFormDialog({
             />
           </FormField>
 
-          {formError ? (
-            <div
-              role="alert"
-              className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm"
-            >
-              {formError}
-            </div>
-          ) : null}
+          <FormAlert message={formError} />
 
           <DialogFooter>
             <Button

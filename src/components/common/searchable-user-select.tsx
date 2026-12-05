@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronsUpDown } from 'lucide-react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Check, ChevronsUpDown, UserX } from 'lucide-react'
+import { UserAvatar } from '@/components/common/user-avatar'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getInitials } from '@/lib/initials'
 import { cn } from '@/lib/utils'
 
 export interface SearchableUserOption {
@@ -20,6 +19,8 @@ interface SearchableUserSelectProps {
   options: SearchableUserOption[]
   value: string
   onChange: (userId: string) => void
+  allowUnassigned?: boolean
+  unassignedLabel?: string
   loading?: boolean
   error?: string | null
   onRetry?: () => void
@@ -34,6 +35,8 @@ export function SearchableUserSelect({
   options,
   value,
   onChange,
+  allowUnassigned = false,
+  unassignedLabel = 'Unassigned',
   loading,
   error,
   onRetry,
@@ -61,11 +64,14 @@ export function SearchableUserSelect({
           >
             {selected ? (
               <span className="flex min-w-0 items-center gap-2">
-                <Avatar className="size-5 shrink-0">
-                  <AvatarFallback className="text-[9px]">{getInitials(selected.name)}</AvatarFallback>
-                </Avatar>
+                <UserAvatar name={selected.name} size="xs" />
                 <span className="truncate">{selected.name}</span>
-                <span className="text-muted-foreground truncate text-xs">{selected.email}</span>
+                <span className="text-muted-foreground hidden truncate text-xs sm:inline">{selected.email}</span>
+              </span>
+            ) : allowUnassigned && !value ? (
+              <span className="text-muted-foreground flex items-center gap-2">
+                <UserX className="size-3.5" aria-hidden="true" />
+                <span>{unassignedLabel}</span>
               </span>
             ) : (
               <span className="text-muted-foreground">{placeholder}</span>
@@ -73,7 +79,7 @@ export function SearchableUserSelect({
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[320px] p-0" align="start">
+        <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[300px] p-0" align="start">
           <Command>
             <CommandInput placeholder={searchPlaceholder} />
             <CommandList>
@@ -96,6 +102,22 @@ export function SearchableUserSelect({
                 <>
                   <CommandEmpty>{emptyMessage}</CommandEmpty>
                   <CommandGroup>
+                    {allowUnassigned ? (
+                      <CommandItem
+                        value="__unassigned__ unassigned"
+                        onSelect={() => {
+                          onChange('')
+                          setOpen(false)
+                        }}
+                        className="items-center gap-2.5 py-2"
+                      >
+                        <div className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <UserX className="size-3.5" aria-hidden="true" />
+                        </div>
+                        <span className="flex-1 text-sm font-medium">{unassignedLabel}</span>
+                        <Check className={cn('size-4 shrink-0', !value ? 'opacity-100' : 'opacity-0')} />
+                      </CommandItem>
+                    ) : null}
                     {options.map((option) => (
                       <CommandItem
                         key={option.id}
@@ -104,17 +126,15 @@ export function SearchableUserSelect({
                           onChange(option.id)
                           setOpen(false)
                         }}
-                        className="items-start gap-3 py-2"
+                        className="items-center gap-2.5 py-2"
                       >
-                        <Avatar className="mt-0.5 size-7 shrink-0">
-                          <AvatarFallback className="text-[10px]">{getInitials(option.name)}</AvatarFallback>
-                        </Avatar>
+                        <UserAvatar name={option.name} size="sm" />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium">{option.name}</div>
                           <div className="text-muted-foreground truncate text-xs">{option.email}</div>
                         </div>
                         {option.meta ? <span className="text-muted-foreground shrink-0 text-[11px] capitalize">{option.meta}</span> : null}
-                        <Check className={cn('mt-1 size-4 shrink-0', value === option.id ? 'opacity-100' : 'opacity-0')} />
+                        <Check className={cn('size-4 shrink-0', value === option.id ? 'opacity-100' : 'opacity-0')} />
                       </CommandItem>
                     ))}
                   </CommandGroup>

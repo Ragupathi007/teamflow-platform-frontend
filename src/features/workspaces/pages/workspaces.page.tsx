@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Plus } from 'lucide-react'
+import { Building2, Plus, Search } from 'lucide-react'
 import { EmptyState } from '@/components/common/empty-state'
+import { PageContainer } from '@/components/common/page-container'
+import { PageHeader } from '@/components/common/page-header'
 import { ErrorState } from '@/components/feedback/error-state'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toApiError } from '@/lib/api-error'
 import { WorkspaceCard } from '../components/workspace-card'
@@ -15,16 +18,21 @@ import type { WorkspaceWithRole } from '../workspaces.types'
 function WorkspaceGridSkeleton() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 3 }).map((_, index) => (
-        <div
-          key={index}
-          className="bg-card rounded-xl border p-6 shadow-sm"
-        >
-          <Skeleton className="size-10 rounded-lg" />
-          <Skeleton className="mt-4 h-5 w-40" />
-          <Skeleton className="mt-2 h-4 w-24" />
-          <Skeleton className="mt-5 h-4 w-full" />
-          <Skeleton className="mt-2 h-4 w-3/4" />
+      {Array.from({ length: 6 }).map((_, index) => (
+        <div key={index} className="bg-card rounded-lg border p-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-9 rounded-md" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          </div>
+          <Skeleton className="mt-4 h-3.5 w-full" />
+          <Skeleton className="mt-1.5 h-3.5 w-3/4" />
+          <div className="mt-4 flex items-center justify-between border-t pt-3">
+            <Skeleton className="h-5 w-16" />
+            <Skeleton className="h-3 w-24" />
+          </div>
         </div>
       ))}
     </div>
@@ -34,6 +42,7 @@ function WorkspaceGridSkeleton() {
 export function WorkspacesPage() {
   const workspacesQuery = useWorkspaces()
   const navigate = useNavigate()
+  const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [editingWorkspace, setEditingWorkspace] =
     useState<WorkspaceWithRole | null>(null)
@@ -42,16 +51,53 @@ export function WorkspacesPage() {
 
   const workspaces = workspacesQuery.data ?? []
 
+  const filteredWorkspaces = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query) return workspaces
+    return workspaces.filter(
+      (ws) =>
+        ws.name.toLowerCase().includes(query) ||
+        ws.slug.toLowerCase().includes(query),
+    )
+  }, [workspaces, search])
+
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="mb-6 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-muted-foreground text-sm">TeamFlow</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Workspaces</h1>
-          <p className="text-muted-foreground mt-1 text-sm">Create and manage the spaces your team works in.</p>
+    <PageContainer>
+      <PageHeader
+        eyebrow="Directory"
+        title="Workspaces"
+        description="Manage the shared spaces where your teams organize projects and issues."
+        actions={
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus />
+            Create workspace
+          </Button>
+        }
+      />
+
+      {!workspacesQuery.isLoading &&
+      !workspacesQuery.isError &&
+      workspaces.length > 0 ? (
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-xs">
+            <Search
+              className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter workspaces..."
+              className="pl-9"
+              aria-label="Filter workspaces"
+            />
+          </div>
+          <p className="text-muted-foreground text-xs tabular-nums">
+            Showing {filteredWorkspaces.length} of {workspaces.length}{' '}
+            {workspaces.length === 1 ? 'workspace' : 'workspaces'}
+          </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}><Plus className="size-4" />Create workspace</Button>
-      </div>
+      ) : null}
 
       {workspacesQuery.isLoading ? (
         <WorkspaceGridSkeleton />
@@ -66,15 +112,26 @@ export function WorkspacesPage() {
           title="No workspaces yet"
           description="Create your first workspace to start organizing projects and inviting your team."
           action={
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus />
               Create workspace
             </Button>
           }
         />
+      ) : filteredWorkspaces.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title="No matching workspaces"
+          description="Try a different name or slug filter."
+          action={
+            <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+              Clear filter
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {workspaces.map((workspace) => (
+          {filteredWorkspaces.map((workspace) => (
             <WorkspaceCard
               key={workspace.id}
               workspace={workspace}
@@ -110,6 +167,6 @@ export function WorkspacesPage() {
         }}
         workspace={deletingWorkspace}
       />
-    </main>
+    </PageContainer>
   )
 }

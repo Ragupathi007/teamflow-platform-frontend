@@ -1,36 +1,57 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useParams } from 'react-router-dom'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { AppTopbar } from '@/components/layout/app-topbar'
+import { CommandPalette } from '@/components/layout/command-palette'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { setMobileSidebarOpen } from '@/store/ui-slice'
 
 export function AppShell() {
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const dispatch = useAppDispatch()
+  const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen)
+  const mobileSidebarOpen = useAppSelector(
+    (state) => state.ui.mobileSidebarOpen,
+  )
+  const [commandOpen, setCommandOpen] = useState(false)
+  const params = useParams<{ workspaceId?: string }>()
 
   return (
-    <div className="bg-background min-h-svh">
-      <div className="flex min-h-svh">
-        <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <AppTopbar onMenuClick={() => setMobileOpen(true)} />
-          <div className="min-w-0 flex-1">
-            <Outlet />
-          </div>
+    <div className="bg-background flex h-svh overflow-hidden">
+      <AppSidebar collapsed={!sidebarOpen} />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <AppTopbar
+          onMobileMenuClick={() => dispatch(setMobileSidebarOpen(true))}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Outlet />
         </div>
       </div>
 
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setMobileOpen(false)}
+      <Sheet
+        open={mobileSidebarOpen}
+        onOpenChange={(open) => dispatch(setMobileSidebarOpen(open))}
+      >
+        <SheetContent
+          side="left"
+          className="w-72 p-0 sm:max-w-xs"
+          showCloseButton={false}
+        >
+          <SheetTitle className="sr-only">Navigation menu</SheetTitle>
+          <AppSidebar
+            mobile
+            onNavigate={() => dispatch(setMobileSidebarOpen(false))}
           />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-background shadow-xl">
-            <AppSidebar mobile onNavigate={() => setMobileOpen(false)} />
-          </div>
-        </div>
-      ) : null}
+        </SheetContent>
+      </Sheet>
+
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        activeWorkspaceId={params.workspaceId}
+      />
     </div>
   )
 }
