@@ -131,6 +131,11 @@ export function ProjectDetailPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button asChild variant="outline">
+            <Link to={`/workspaces/${workspaceId}/projects/${projectId}/issues`}>
+              Issues
+            </Link>
+          </Button>
           {canEdit ? (
             <Button variant="outline" onClick={() => setEditOpen(true)}>
               <Pencil />

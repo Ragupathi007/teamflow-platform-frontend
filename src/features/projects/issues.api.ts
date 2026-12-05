@@ -1,0 +1,53 @@
+import { api } from '@/lib/axios'
+import type { ApiMessageResponse, ApiSuccessResponse } from '@/types/api'
+import type { CreateIssueRequest, Issue, IssueFilters, UpdateIssueRequest } from './issues.types'
+
+function cleanFilters(filters: IssueFilters) {
+  const params: Record<string, string> = {}
+  if (filters.status && filters.status !== 'all') params.status = filters.status
+  if (filters.type && filters.type !== 'all') params.type = filters.type
+  if (filters.priority && filters.priority !== 'all') params.priority = filters.priority
+  if (filters.assigneeId && filters.assigneeId !== 'all') params.assigneeId = filters.assigneeId
+  if (filters.search?.trim()) params.search = filters.search.trim()
+  return params
+}
+
+export async function getProjectIssuesRequest(
+  projectId: string,
+  filters: IssueFilters = {},
+): Promise<Issue[]> {
+  const { data } = await api.get<ApiSuccessResponse<Issue[]>>(
+    `/projects/${projectId}/issues`,
+    { params: cleanFilters(filters) },
+  )
+  return data.data
+}
+
+export async function getIssueRequest(issueId: string): Promise<Issue> {
+  const { data } = await api.get<ApiSuccessResponse<Issue>>(`/issues/${issueId}`)
+  return data.data
+}
+
+export async function createIssueRequest(
+  projectId: string,
+  payload: CreateIssueRequest,
+): Promise<Issue> {
+  const { data } = await api.post<ApiSuccessResponse<Issue>>(
+    `/projects/${projectId}/issues`,
+    payload,
+  )
+  return data.data
+}
+
+export async function updateIssueRequest(
+  issueId: string,
+  payload: UpdateIssueRequest,
+): Promise<Issue> {
+  const { data } = await api.patch<ApiSuccessResponse<Issue>>(`/issues/${issueId}`, payload)
+  return data.data
+}
+
+export async function deleteIssueRequest(issueId: string): Promise<ApiMessageResponse> {
+  const { data } = await api.delete<ApiMessageResponse>(`/issues/${issueId}`)
+  return data
+}

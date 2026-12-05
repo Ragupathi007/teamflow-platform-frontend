@@ -11,4 +11,7 @@ export const queryKeys = {
   projects: (workspaceId: string) => ['projects', workspaceId] as const,
   project: (projectId: string) => ['project', projectId] as const,
   projectMembers: (projectId: string) => ['project-members', projectId] as const,
+  issues: (projectId: string, filters?: Record<string, unknown>) =>
+    ['issues', projectId, filters ?? {}] as const,
+  issue: (issueId: string) => ['issue', issueId] as const,
 } as const
