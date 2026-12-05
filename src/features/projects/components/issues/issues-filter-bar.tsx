@@ -21,7 +21,7 @@ import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
   ISSUE_TYPES,
-} from './issue-badges'
+} from '../../issues.constants'
 
 export type IssuesViewMode = 'board' | 'list'
 

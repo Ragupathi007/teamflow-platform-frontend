@@ -30,8 +30,8 @@ import {
   ISSUE_STATUSES,
   ISSUE_STATUS_META,
   ISSUE_TYPE_META,
-  IssuePriorityBadge,
-} from './issue-badges'
+} from '../../issues.constants'
+import { IssuePriorityBadge } from './issue-badges'
 
 interface KanbanCardProps {
   issue: Issue

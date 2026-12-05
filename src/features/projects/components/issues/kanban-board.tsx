@@ -15,7 +15,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useUpdateIssueStatus } from '../../issues.hooks'
 import type { Issue, IssueStatus } from '../../issues.types'
 import type { ProjectMember } from '../../project-members.types'
-import { ISSUE_STATUSES } from './issue-badges'
+import { ISSUE_STATUSES } from '../../issues.constants'
 import { KanbanCardSurface } from './kanban-card'
 import { KanbanColumn } from './kanban-column'
 

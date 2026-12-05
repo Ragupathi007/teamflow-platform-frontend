@@ -1,33 +1,56 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import { Loader2, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { buttonVariants } from '@/components/ui/button-variants'
+import { CalendarDays, Clock3, Loader2, Save, Trash2, UserRound } from 'lucide-react'
+import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog'
+import { DetailList, DetailRow } from '@/components/common/detail-list'
+import { FormAlert } from '@/components/common/form-alert'
+import { SearchableUserSelect } from '@/components/common/searchable-user-select'
+import { UserAvatar } from '@/components/common/user-avatar'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { toApiError } from '@/lib/api-error'
 import { useDeleteIssue, useIssue, useUpdateIssue } from '../../issues.hooks'
-import { IssueComments } from './issue-comments'
+import type {
+  Issue,
+  IssuePriority,
+  IssueStatus,
+  IssueType,
+  UpdateIssueRequest,
+} from '../../issues.types'
+import { formatIssueLabel } from '../../issues.utils'
 import type { ProjectMember } from '../../project-members.types'
-import { IssuePriorityBadge, IssueStatusBadge, IssueTypeBadge } from './issue-badges'
-import type { Issue } from '../../issues.types'
+import {
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+} from '../../issues.constants'
+import {
+  IssuePriorityBadge,
+  IssueStatusBadge,
+  IssueTypeBadge,
+} from './issue-badges'
+import { IssueComments } from './issue-comments'
 
-interface Props {
+interface IssueDetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   issueId: string | null
@@ -38,10 +61,10 @@ interface Props {
   canDelete: boolean
 }
 
-function IssueDetailForm({
+function IssueDetailContent({
   issue,
   projectId,
-  projectKey: _projectKey,
+  projectKey,
   members,
   canManage,
   canDelete,
@@ -57,27 +80,39 @@ function IssueDetailForm({
 }) {
   const updateMutation = useUpdateIssue(projectId, issue.id)
   const deleteMutation = useDeleteIssue(projectId)
+
   const [title, setTitle] = useState(issue.title)
   const [description, setDescription] = useState(issue.description ?? '')
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+
+  const memberOptions = useMemo(
+    () =>
+      members.map((m) => ({
+        id: m.userId,
+        name: m.name,
+        email: m.email,
+        meta: m.role,
+      })),
+    [members],
+  )
 
   const memberName = (id: string | null) => {
     if (!id) return 'Unassigned'
     return members.find((m) => m.userId === id)?.name ?? 'Unknown user'
   }
 
-  const saveField = async (payload: Record<string, unknown>) => {
+  const saveField = async (payload: UpdateIssueRequest) => {
     try {
       setError(null)
-      await updateMutation.mutateAsync(payload as any)
+      await updateMutation.mutateAsync(payload)
     } catch (e) {
       setError(toApiError(e).message)
     }
   }
 
   const handleDelete = async () => {
-    if (!issue || deleteMutation.isPending) return
+    if (deleteMutation.isPending) return
     try {
       setError(null)
       await deleteMutation.mutateAsync(issue.id)
@@ -88,126 +123,306 @@ function IssueDetailForm({
     }
   }
 
+  const titleDirty = title.trim().length > 0 && title.trim() !== issue.title
+  const descDirty =
+    (description.trim() || null) !== (issue.description ?? null)
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <div className="space-y-4">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_272px]">
+      {/* Main Column */}
+      <div className="min-w-0 space-y-5">
         <div className="space-y-2">
-          <Label>Summary</Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} disabled={!canManage || updateMutation.isPending} />
-          {canManage ? (
-            <Button variant="outline" size="sm" onClick={() => saveField({ title: title.trim() })} disabled={updateMutation.isPending || !title.trim() || title.trim() === issue.title}>
-              Save title
-            </Button>
+          <Label htmlFor="detail-issue-title">Summary</Label>
+          <div className="flex gap-2">
+            <Input
+              id="detail-issue-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={!canManage || updateMutation.isPending}
+              className="font-medium"
+            />
+            {canManage && titleDirty ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void saveField({ title: title.trim() })}
+                disabled={updateMutation.isPending}
+              >
+                {updateMutation.isPending ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Save />
+                )}
+                Save
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="detail-issue-desc">Description</Label>
+          <Textarea
+            id="detail-issue-desc"
+            rows={5}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={!canManage || updateMutation.isPending}
+            placeholder="Add a detailed description..."
+          />
+          {canManage && descDirty ? (
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDescription(issue.description ?? '')}
+                disabled={updateMutation.isPending}
+              >
+                Reset
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  void saveField({ description: description.trim() || null })
+                }
+                disabled={updateMutation.isPending}
+              >
+                {updateMutation.isPending ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Save />
+                )}
+                Save description
+              </Button>
+            </div>
           ) : null}
         </div>
-        <div className="space-y-2">
-          <Label>Description</Label>
-          <Textarea rows={8} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!canManage || updateMutation.isPending} placeholder="Add a description..." />
-          {canManage ? (
-            <Button variant="outline" size="sm" onClick={() => saveField({ description: description.trim() || null })} disabled={updateMutation.isPending || (description.trim() || null) === (issue.description ?? null)}>
-              Save description
-            </Button>
-          ) : null}
-        </div>
-        <IssueComments issue={issue} />
-        {error ? <p className="text-destructive text-sm">{error}</p> : null}
+
+        <FormAlert message={error} />
+
+        <IssueComments issue={issue} canComment={canManage} />
       </div>
 
-      <div className="space-y-4 rounded-lg border p-4">
-        <div>
-          <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">Status</div>
+      {/* Properties Sidebar */}
+      <aside className="bg-surface-subtle h-fit space-y-4 rounded-lg border p-4">
+        <div className="space-y-1.5">
+          <Label className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+            Status
+          </Label>
           {canManage ? (
-            <Select value={issue.status} onValueChange={(v) => void saveField({ status: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+            <Select
+              value={issue.status}
+              onValueChange={(v) =>
+                void saveField({ status: v as IssueStatus })
+              }
+              disabled={updateMutation.isPending}
+            >
+              <SelectTrigger className="bg-background h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {['backlog', 'todo', 'in_progress', 'in_review', 'done'].map((s) => <SelectItem key={s} value={s}>{s.replace(/_/g, ' ')}</SelectItem>)}
+                {ISSUE_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {formatIssueLabel(s)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          ) : <IssueStatusBadge status={issue.status} />}
+          ) : (
+            <div>
+              <IssueStatusBadge status={issue.status} />
+            </div>
+          )}
         </div>
-        <div>
-          <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">Type</div>
+
+        <div className="space-y-1.5">
+          <Label className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+            Type
+          </Label>
           {canManage ? (
-            <Select value={issue.type} onValueChange={(v) => void saveField({ type: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+            <Select
+              value={issue.type}
+              onValueChange={(v) => void saveField({ type: v as IssueType })}
+              disabled={updateMutation.isPending}
+            >
+              <SelectTrigger className="bg-background h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {['task', 'bug', 'story', 'epic'].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                {ISSUE_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {formatIssueLabel(t)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          ) : <IssueTypeBadge type={issue.type} />}
+          ) : (
+            <div>
+              <IssueTypeBadge type={issue.type} />
+            </div>
+          )}
         </div>
-        <div>
-          <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">Priority</div>
+
+        <div className="space-y-1.5">
+          <Label className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+            Priority
+          </Label>
           {canManage ? (
-            <Select value={issue.priority} onValueChange={(v) => void saveField({ priority: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+            <Select
+              value={issue.priority}
+              onValueChange={(v) =>
+                void saveField({ priority: v as IssuePriority })
+              }
+              disabled={updateMutation.isPending}
+            >
+              <SelectTrigger className="bg-background h-8 w-full">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {['lowest', 'low', 'medium', 'high', 'highest'].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                {ISSUE_PRIORITIES.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {formatIssueLabel(p)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          ) : <IssuePriorityBadge priority={issue.priority} />}
+          ) : (
+            <div>
+              <IssuePriorityBadge priority={issue.priority} />
+            </div>
+          )}
         </div>
-        <div>
-          <div className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">Assignee</div>
+
+        <div className="space-y-1.5">
+          <Label className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+            Assignee
+          </Label>
           {canManage ? (
-            <Select value={issue.assigneeId ?? 'unassigned'} onValueChange={(v) => void saveField({ assigneeId: v === 'unassigned' ? null : v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="unassigned">Unassigned</SelectItem>
-                {members.map((m) => <SelectItem key={m.userId} value={m.userId}>{m.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          ) : <div className="text-sm">{memberName(issue.assigneeId)}</div>}
+            <SearchableUserSelect
+              id="detail-issue-assignee"
+              options={memberOptions}
+              value={issue.assigneeId ?? ''}
+              onChange={(userId) =>
+                void saveField({ assigneeId: userId ? userId : null })
+              }
+              allowUnassigned
+              disabled={updateMutation.isPending}
+              placeholder="Unassigned"
+              searchPlaceholder="Search members..."
+            />
+          ) : (
+            <div className="flex items-center gap-2 text-sm">
+              {issue.assigneeId ? (
+                <>
+                  <UserAvatar name={memberName(issue.assigneeId)} size="xs" />
+                  <span>{memberName(issue.assigneeId)}</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground">Unassigned</span>
+              )}
+            </div>
+          )}
         </div>
-        <div className="text-sm"><div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Reporter</div><div className="mt-1">{memberName(issue.reporterId)}</div></div>
-        <div className="text-sm"><div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Created</div><div className="mt-1">{format(new Date(issue.createdAt), 'MMM d, yyyy HH:mm')}</div></div>
-        <div className="text-sm"><div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Updated</div><div className="mt-1">{format(new Date(issue.updatedAt), 'MMM d, yyyy HH:mm')}</div></div>
+
+        <div className="border-t pt-2">
+          <DetailList>
+            <DetailRow icon={UserRound} label="Reporter" className="py-2 text-xs">
+              {memberName(issue.reporterId)}
+            </DetailRow>
+            <DetailRow icon={CalendarDays} label="Created" className="py-2 text-xs">
+              <span className="tabular-nums">
+                {format(new Date(issue.createdAt), 'MMM d, yyyy')}
+              </span>
+            </DetailRow>
+            <DetailRow icon={Clock3} label="Updated" className="py-2 text-xs">
+              <span className="tabular-nums">
+                {format(new Date(issue.updatedAt), 'MMM d, yyyy')}
+              </span>
+            </DetailRow>
+          </DetailList>
+        </div>
+
         {canDelete ? (
-          <Button variant="outline" className="text-destructive hover:text-destructive w-full" onClick={() => setDeleteOpen(true)} disabled={deleteMutation.isPending}>
-            {deleteMutation.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}Delete issue
-          </Button>
-        ) : null}
-      </div>
-
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent className="sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete issue?</AlertDialogTitle>
-            <AlertDialogDescription>Are you sure you want to delete this issue? This action cannot be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending} onClick={() => setDeleteOpen(false)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive' })}
-              onClick={(e) => { e.preventDefault(); void handleDelete() }}
+          <div className="border-t pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive w-full"
+              onClick={() => setDeleteOpen(true)}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              {deleteMutation.isPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Trash2 />
+              )}
+              Delete issue
+            </Button>
+          </div>
+        ) : null}
+      </aside>
+
+      <ConfirmDeleteDialog
+        open={deleteOpen}
+        onOpenChange={(nextOpen) => {
+          if (!deleteMutation.isPending) {
+            setDeleteOpen(nextOpen)
+          }
+        }}
+        title={`Delete ${projectKey}-${issue.issueNumber}?`}
+        description="This permanently deletes the issue and all of its comments. This action cannot be undone."
+        confirmLabel="Delete issue"
+        isPending={deleteMutation.isPending}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   )
 }
 
-export function IssueDetailDialog({ open, onOpenChange, issueId, projectId, projectKey, members, canManage, canDelete }: Props) {
-  const issueQuery = useIssue(open ? issueId ?? undefined : undefined)
+export function IssueDetailDialog({
+  open,
+  onOpenChange,
+  issueId,
+  projectId,
+  projectKey,
+  members,
+  canManage,
+  canDelete,
+}: IssueDetailDialogProps) {
+  const issueQuery = useIssue(open ? (issueId ?? undefined) : undefined)
   const issue = issueQuery.data
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{issue ? `${projectKey}-${issue.issueNumber}` : 'Issue'}</DialogTitle>
-          <DialogDescription>View and update issue details. Comments and attachments are planned next.</DialogDescription>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+        <DialogHeader className="border-b pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="font-mono text-xs">
+              {issue ? `${projectKey}-${issue.issueNumber}` : 'Issue'}
+            </Badge>
+            {issue ? <IssueTypeBadge type={issue.type} /> : null}
+            {issue ? <IssueStatusBadge status={issue.status} /> : null}
+          </div>
+          <DialogTitle className="mt-1 text-lg">
+            {issue ? issue.title : 'Issue details'}
+          </DialogTitle>
+          <DialogDescription>
+            View and manage issue properties, status, and team discussion.
+          </DialogDescription>
         </DialogHeader>
 
-        {issueQuery.isLoading ? <LoadingState label="Loading issue..." /> : null}
-        {issueQuery.isError ? <ErrorState message={toApiError(issueQuery.error).message} onRetry={() => void issueQuery.refetch()} /> : null}
-        {issue ? (
-          <IssueDetailForm
-            key={issue.id}
+        {issueQuery.isLoading ? (
+          <LoadingState label="Loading issue..." />
+        ) : issueQuery.isError ? (
+          <ErrorState
+            message={toApiError(issueQuery.error).message}
+            onRetry={() => void issueQuery.refetch()}
+          />
+        ) : issue ? (
+          <IssueDetailContent
+            key={`${issue.id}-${issue.updatedAt}`}
             issue={issue}
             projectId={projectId}
             projectKey={projectKey}

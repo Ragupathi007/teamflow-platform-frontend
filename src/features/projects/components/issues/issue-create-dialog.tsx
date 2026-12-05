@@ -1,124 +1,272 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect, useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Loader2, Plus } from 'lucide-react'
+import { FormAlert } from '@/components/common/form-alert'
+import { FormField } from '@/components/common/form-field'
+import { SearchableUserSelect } from '@/components/common/searchable-user-select'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { toApiError } from '@/lib/api-error'
+import { applyServerErrors } from '@/lib/form-errors'
 import { useCreateIssue } from '../../issues.hooks'
+import {
+  createIssueSchema,
+  type CreateIssueFormValues,
+} from '../../issues.schemas'
+import type { IssueStatus } from '../../issues.types'
+import { formatIssueLabel } from '../../issues.utils'
 import type { ProjectMember } from '../../project-members.types'
+import {
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+} from '../../issues.constants'
 
-const schema = z.object({
-  title: z.string().trim().min(1, 'Title is required').max(255, 'Title is too long'),
-  description: z.string().trim().max(5000, 'Description is too long').optional(),
-  type: z.enum(['task', 'bug', 'story', 'epic']),
-  status: z.enum(['backlog', 'todo', 'in_progress', 'in_review', 'done']),
-  priority: z.enum(['lowest', 'low', 'medium', 'high', 'highest']),
-  assigneeId: z.string().optional(),
-})
+interface IssueCreateDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  projectId: string
+  members: ProjectMember[]
+  defaultStatus?: IssueStatus
+}
 
-type Values = z.infer<typeof schema>
-
-const defaultValues: Values = { title: '', description: '', type: 'task', status: 'todo', priority: 'medium', assigneeId: 'unassigned' }
-
-export function IssueCreateDialog({ open, onOpenChange, projectId, members }: { open: boolean; onOpenChange: (open: boolean) => void; projectId: string; members: ProjectMember[] }) {
+export function IssueCreateDialog({
+  open,
+  onOpenChange,
+  projectId,
+  members,
+  defaultStatus = 'todo',
+}: IssueCreateDialogProps) {
   const mutation = useCreateIssue(projectId)
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues })
-  const values = (useWatch({ control: form.control }) ?? defaultValues) as Values
 
-  const submit = form.handleSubmit(async (values) => {
+  const form = useForm<CreateIssueFormValues>({
+    resolver: zodResolver(createIssueSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      type: 'task',
+      status: defaultStatus,
+      priority: 'medium',
+      assigneeId: '',
+    },
+  })
+
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        title: '',
+        description: '',
+        type: 'task',
+        status: defaultStatus,
+        priority: 'medium',
+        assigneeId: '',
+      })
+    }
+  }, [open, defaultStatus, form])
+
+  const values = useWatch({ control: form.control })
+
+  const memberOptions = useMemo(
+    () =>
+      members.map((m) => ({
+        id: m.userId,
+        name: m.name,
+        email: m.email,
+        meta: m.role,
+      })),
+    [members],
+  )
+
+  const submit = form.handleSubmit(async (formValues) => {
     try {
       await mutation.mutateAsync({
-        title: values.title,
-        description: values.description || undefined,
-        type: values.type,
-        status: values.status,
-        priority: values.priority,
-        assigneeId: values.assigneeId === 'unassigned' ? null : values.assigneeId,
+        title: formValues.title,
+        description: formValues.description || undefined,
+        type: formValues.type,
+        status: formValues.status,
+        priority: formValues.priority,
+        assigneeId: formValues.assigneeId ? formValues.assigneeId : null,
       })
-      form.reset(defaultValues)
       onOpenChange(false)
     } catch (error) {
-      const apiError = toApiError(error)
-      form.setError('root', { message: apiError.message })
+      const apiError = applyServerErrors<CreateIssueFormValues>(
+        error,
+        form.setError,
+      )
+      if (apiError.fieldErrors.length === 0) {
+        form.setError('root', { message: apiError.message })
+      }
     }
   })
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!mutation.isPending) { onOpenChange(v); if (!v) form.reset() } }}>
-      <DialogContent className="sm:max-w-2xl">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!mutation.isPending) {
+          onOpenChange(nextOpen)
+        }
+      }}
+    >
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Create issue</DialogTitle>
-          <DialogDescription>Add a new issue to this project. Reporter is set automatically.</DialogDescription>
+          <DialogDescription>
+            Add a new issue to this project. Reporter is assigned automatically.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="issue-title">Summary</Label>
-            <Input id="issue-title" placeholder="Fix login redirect" {...form.register('title')} />
-            {form.formState.errors.title ? <p className="text-destructive text-sm">{form.formState.errors.title.message}</p> : null}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="issue-desc">Description</Label>
-            <Textarea id="issue-desc" rows={5} placeholder="Describe the issue..." {...form.register('description')} />
-            {form.formState.errors.description ? <p className="text-destructive text-sm">{form.formState.errors.description.message}</p> : null}
-          </div>
+
+        <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+          <FormField
+            id="issue-title"
+            label="Summary"
+            error={form.formState.errors.title?.message}
+            required
+          >
+            <Input
+              id="issue-title"
+              placeholder="Fix login redirect after session timeout"
+              disabled={mutation.isPending}
+              {...form.register('title')}
+            />
+          </FormField>
+
+          <FormField
+            id="issue-desc"
+            label="Description"
+            error={form.formState.errors.description?.message}
+          >
+            <Textarea
+              id="issue-desc"
+              rows={4}
+              placeholder="Describe the context, acceptance criteria, or reproduction steps..."
+              disabled={mutation.isPending}
+              {...form.register('description')}
+            />
+          </FormField>
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Type</Label>
-              <Select value={values.type} onValueChange={(v) => form.setValue('type', v as Values['type'])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+            <FormField id="issue-type" label="Type">
+              <Select
+                value={values.type ?? 'task'}
+                onValueChange={(v) =>
+                  form.setValue('type', v as CreateIssueFormValues['type'])
+                }
+                disabled={mutation.isPending}
+              >
+                <SelectTrigger id="issue-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="task">Task</SelectItem>
-                  <SelectItem value="bug">Bug</SelectItem>
-                  <SelectItem value="story">Story</SelectItem>
-                  <SelectItem value="epic">Epic</SelectItem>
+                  {ISSUE_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {formatIssueLabel(type)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={values.status} onValueChange={(v) => form.setValue('status', v as Values['status'])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+            </FormField>
+
+            <FormField id="issue-status" label="Status">
+              <Select
+                value={values.status ?? defaultStatus}
+                onValueChange={(v) =>
+                  form.setValue('status', v as CreateIssueFormValues['status'])
+                }
+                disabled={mutation.isPending}
+              >
+                <SelectTrigger id="issue-status" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="backlog">Backlog</SelectItem>
-                  <SelectItem value="todo">Todo</SelectItem>
-                  <SelectItem value="in_progress">In Progress</SelectItem>
-                  <SelectItem value="in_review">In Review</SelectItem>
-                  <SelectItem value="done">Done</SelectItem>
+                  {ISSUE_STATUSES.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {formatIssueLabel(status)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Priority</Label>
-              <Select value={values.priority} onValueChange={(v) => form.setValue('priority', v as Values['priority'])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+            </FormField>
+
+            <FormField id="issue-priority" label="Priority">
+              <Select
+                value={values.priority ?? 'medium'}
+                onValueChange={(v) =>
+                  form.setValue(
+                    'priority',
+                    v as CreateIssueFormValues['priority'],
+                  )
+                }
+                disabled={mutation.isPending}
+              >
+                <SelectTrigger id="issue-priority" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="lowest">Lowest</SelectItem>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="highest">Highest</SelectItem>
+                  {ISSUE_PRIORITIES.map((priority) => (
+                    <SelectItem key={priority} value={priority}>
+                      {formatIssueLabel(priority)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Assignee</Label>
-              <Select value={values.assigneeId} onValueChange={(v) => form.setValue('assigneeId', v)}>
-                <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="unassigned">Unassigned</SelectItem>
-                  {members.map((m) => <SelectItem key={m.userId} value={m.userId}>{m.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            </FormField>
+
+            <FormField id="issue-assignee" label="Assignee">
+              <SearchableUserSelect
+                id="issue-assignee"
+                options={memberOptions}
+                value={values.assigneeId ?? ''}
+                onChange={(userId) => form.setValue('assigneeId', userId)}
+                allowUnassigned
+                disabled={mutation.isPending}
+                placeholder="Unassigned"
+                searchPlaceholder="Search project members..."
+                emptyMessage="No matching project members."
+              />
+            </FormField>
           </div>
-          {form.formState.errors.root ? <p className="text-destructive text-sm">{form.formState.errors.root.message}</p> : null}
+
+          <FormAlert message={form.formState.errors.root?.message} />
+
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>Cancel</Button>
-            <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Creating...' : 'Create issue'}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Plus />
+                  Create issue
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

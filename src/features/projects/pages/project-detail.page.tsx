@@ -61,7 +61,7 @@ export function ProjectDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const project = projectQuery.data
-  const issues = issuesQuery.data ?? []
+  const issues = useMemo(() => issuesQuery.data ?? [], [issuesQuery.data])
   const role = workspacesQuery.data?.find((w) => w.id === workspaceId)?.role
   const canEdit = role === 'owner' || role === 'admin'
   const canDelete = role === 'owner'

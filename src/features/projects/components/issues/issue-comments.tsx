@@ -1,24 +1,38 @@
 import { useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { Loader2, Pencil, Save, Trash2, X } from 'lucide-react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Loader2,
+  MessageSquare,
+  Pencil,
+  Save,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { EmptyState } from '@/components/common/empty-state'
+import { UserAvatar } from '@/components/common/user-avatar'
 import { ErrorState } from '@/components/feedback/error-state'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { getInitials } from '@/lib/initials'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
-import { IssueCommentDeleteDialog } from './issue-comment-delete-dialog'
-import { useCreateIssueComment, useDeleteIssueComment, useIssueComments, useUpdateIssueComment } from '../../comments.hooks'
+import { toApiError } from '@/lib/api-error'
+import {
+  useCreateIssueComment,
+  useDeleteIssueComment,
+  useIssueComments,
+  useUpdateIssueComment,
+} from '../../comments.hooks'
 import type { Comment } from '../../comments.types'
 import type { Issue } from '../../issues.types'
+import { IssueCommentDeleteDialog } from './issue-comment-delete-dialog'
 
 interface IssueCommentsProps {
   issue: Issue
+  canComment: boolean
 }
 
-export function IssueComments({ issue }: IssueCommentsProps) {
+export function IssueComments({ issue, canComment }: IssueCommentsProps) {
   const commentsQuery = useIssueComments(issue.id)
   const createMutation = useCreateIssueComment(issue.id)
   const updateMutation = useUpdateIssueComment(issue.id)
@@ -33,7 +47,8 @@ export function IssueComments({ issue }: IssueCommentsProps) {
 
   const comments = commentsQuery.data ?? []
 
-  const canEditComment = (comment: Comment) => comment.userId === currentUser?.id
+  const isCommentAuthor = (comment: Comment) =>
+    comment.userId === currentUser?.id
 
   const handlePostComment = () => {
     const content = draft.trim()
@@ -56,7 +71,12 @@ export function IssueComments({ issue }: IssueCommentsProps) {
     if (!content) return
     updateMutation.mutate(
       { commentId: comment.id, payload: { content } },
-      { onSuccess: () => { setEditingCommentId(null); setEditingDraft('') } },
+      {
+        onSuccess: () => {
+          setEditingCommentId(null)
+          setEditingDraft('')
+        },
+      },
     )
   }
 
@@ -64,7 +84,12 @@ export function IssueComments({ issue }: IssueCommentsProps) {
     if (!commentToDelete) return
     deleteMutation.mutate(
       { commentId: commentToDelete.id },
-      { onSuccess: () => { setDeleteDialogOpen(false); setCommentToDelete(null) } },
+      {
+        onSuccess: () => {
+          setDeleteDialogOpen(false)
+          setCommentToDelete(null)
+        },
+      },
     )
   }
 
@@ -74,113 +99,194 @@ export function IssueComments({ issue }: IssueCommentsProps) {
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base">Comments</CardTitle>
-            <CardDescription>
-              Discussion and feedback for {issue.title}.
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4 pt-6">
-        {commentsQuery.isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="flex items-start gap-3">
-                <div className="size-8 shrink-0 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-40" />
-                  <div className="h-3 w-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : commentsQuery.isError ? (
-          <ErrorState
-            message={commentsQuery.error instanceof Error ? commentsQuery.error.message : 'Failed to load comments.'}
-            onRetry={() => void commentsQuery.refetch()}
-          />
-        ) : comments.length === 0 ? (
-          <EmptyState
-            title="No comments yet"
-            description="Start the discussion by adding the first comment."
-          />
-        ) : (
-          <div className="space-y-5">
-            {comments.map((comment) => {
-              const isEditing = editingCommentId === comment.id
-              const canEdit = canEditComment(comment)
+    <section aria-label="Comments" className="space-y-4">
+      <div className="flex items-center justify-between border-t pt-4">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <MessageSquare className="text-muted-foreground size-4" />
+          Comments
+          <span className="text-muted-foreground font-normal tabular-nums">
+            ({comments.length})
+          </span>
+        </h3>
+      </div>
 
-              return (
-                <div key={comment.id} className="flex items-start gap-3">
-                  <Avatar className="size-8 shrink-0">
-                    <AvatarFallback className="text-xs">{getInitials(comment.authorName)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="text-sm font-medium truncate">{comment.authorName}</span>
-                        <span className="text-muted-foreground text-xs">
-                          {' '}
-                          · {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
-                        </span>
-                      </div>
-                      {canEdit ? (
-                        <div className="flex shrink-0 items-center gap-1">
-                          {isEditing ? (
-                            <Button variant="ghost" size="sm" onClick={() => handleCancelEdit()} disabled={updateMutation.isPending}>
-                              <X />Cancel
-                            </Button>
-                          ) : (
-                            <Button variant="ghost" size="sm" onClick={() => handleStartEdit(comment)} disabled={updateMutation.isPending}>
-                              <Pencil />Edit
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => openDeleteDialog(comment)} disabled={deleteMutation.isPending}>
-                            <Trash2 />Delete
-                          </Button>
-                        </div>
-                      ) : null}
+      {commentsQuery.isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div key={index} className="flex items-start gap-3">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : commentsQuery.isError ? (
+        <ErrorState
+          message={toApiError(commentsQuery.error).message}
+          onRetry={() => void commentsQuery.refetch()}
+        />
+      ) : comments.length === 0 ? (
+        <EmptyState
+          icon={MessageSquare}
+          title="No comments yet"
+          description={
+            canComment
+              ? 'Start the discussion by posting a comment below.'
+              : 'No comments have been posted on this issue.'
+          }
+          className="py-8"
+        />
+      ) : (
+        <div className="space-y-4">
+          {comments.map((comment) => {
+            const isEditing = editingCommentId === comment.id
+            const canEditOrDelete = isCommentAuthor(comment)
+
+            return (
+              <div
+                key={comment.id}
+                className="bg-muted/30 flex items-start gap-3 rounded-md border p-3"
+              >
+                <UserAvatar name={comment.authorName} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span className="truncate text-sm font-medium">
+                        {comment.authorName}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 text-[11px] tabular-nums">
+                        {formatDistanceToNow(new Date(comment.createdAt), {
+                          addSuffix: true,
+                        })}
+                        {comment.updatedAt !== comment.createdAt
+                          ? ' · edited'
+                          : ''}
+                      </span>
                     </div>
 
-                    {isEditing ? (
-                      <div className="mt-2 space-y-2">
-                        <Textarea rows={3} value={editingDraft} onChange={(e) => setEditingDraft(e.target.value)} disabled={updateMutation.isPending} />
-                        <div className="flex gap-2">
-                          <Button size="sm" onClick={() => handleSaveEdit(comment)} disabled={updateMutation.isPending || !editingDraft.trim()}>
-                            {updateMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />}Save
+                    {canEditOrDelete ? (
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {isEditing ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={handleCancelEdit}
+                            disabled={updateMutation.isPending}
+                          >
+                            <X className="size-3.5" />
+                            Cancel
                           </Button>
-                          <Button size="sm" variant="outline" onClick={handleCancelEdit} disabled={updateMutation.isPending}>Cancel</Button>
-                        </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => handleStartEdit(comment)}
+                            disabled={updateMutation.isPending}
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive h-7 px-2 text-xs"
+                          onClick={() => openDeleteDialog(comment)}
+                          disabled={deleteMutation.isPending}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Delete
+                        </Button>
                       </div>
-                    ) : (
-                      <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">{comment.content}</p>
-                    )}
+                    ) : null}
                   </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
 
-        <div className="space-y-2 border-t pt-4">
+                  {isEditing ? (
+                    <div className="mt-2 space-y-2">
+                      <Textarea
+                        rows={3}
+                        value={editingDraft}
+                        onChange={(e) => setEditingDraft(e.target.value)}
+                        disabled={updateMutation.isPending}
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleSaveEdit(comment)}
+                          disabled={
+                            updateMutation.isPending || !editingDraft.trim()
+                          }
+                        >
+                          {updateMutation.isPending ? (
+                            <Loader2 className="animate-spin" />
+                          ) : (
+                            <Save />
+                          )}
+                          Save
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                          disabled={updateMutation.isPending}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-foreground/90 mt-1 text-sm leading-relaxed whitespace-pre-wrap">
+                      {comment.content}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {canComment ? (
+        <div className="space-y-2 pt-1">
           <Textarea
             rows={3}
-            placeholder="Add a comment..."
+            placeholder="Write a comment... (Ctrl+Enter to post)"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault()
+                handlePostComment()
+              }
+            }}
             disabled={createMutation.isPending}
           />
           <div className="flex justify-end">
-            <Button size="sm" onClick={handlePostComment} disabled={createMutation.isPending || !draft.trim()}>
-              {createMutation.isPending ? <Loader2 className="animate-spin" /> : null}Post comment
+            <Button
+              type="button"
+              size="sm"
+              onClick={handlePostComment}
+              disabled={createMutation.isPending || !draft.trim()}
+            >
+              {createMutation.isPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Send />
+              )}
+              Post comment
             </Button>
           </div>
         </div>
-      </CardContent>
+      ) : null}
 
       <IssueCommentDeleteDialog
         open={deleteDialogOpen}
@@ -189,6 +295,6 @@ export function IssueComments({ issue }: IssueCommentsProps) {
         isPending={deleteMutation.isPending}
         onConfirm={handleDeleteConfirm}
       />
-    </Card>
+    </section>
   )
 }

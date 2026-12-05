@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { Issue, IssueStatus } from '../../issues.types'
 import type { ProjectMember } from '../../project-members.types'
-import { ISSUE_STATUS_META } from './issue-badges'
+import { ISSUE_STATUS_META } from '../../issues.constants'
 import { KanbanCard } from './kanban-card'
 
 interface KanbanColumnProps {

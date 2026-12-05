@@ -49,7 +49,10 @@ export function WorkspacesPage() {
   const [deletingWorkspace, setDeletingWorkspace] =
     useState<WorkspaceWithRole | null>(null)
 
-  const workspaces = workspacesQuery.data ?? []
+  const workspaces = useMemo(
+    () => workspacesQuery.data ?? [],
+    [workspacesQuery.data],
+  )
 
   const filteredWorkspaces = useMemo(() => {
     const query = search.trim().toLowerCase()
