@@ -23,9 +23,11 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { useWorkspaces } from '@/features/workspaces/workspaces.hooks'
+import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { toApiError } from '@/lib/api-error'
 import { ProjectDeleteDialog } from '../components/project-delete-dialog'
 import { ProjectFormDialog } from '../components/project-form-dialog'
+import { ProjectMembersCard } from '../components/project-members-card'
 import { useProject } from '../projects.hooks'
 
 interface DetailRowProps {
@@ -53,6 +55,7 @@ export function ProjectDetailPage() {
   }>()
   const projectQuery = useProject(projectId)
   const workspacesQuery = useWorkspaces()
+  const { data: currentUser } = useCurrentUser()
   const navigate = useNavigate()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -184,6 +187,14 @@ export function ProjectDetailPage() {
             </DetailRow>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <ProjectMembersCard
+          projectId={project.id}
+          workspaceRole={role}
+          currentUserId={currentUser?.id}
+        />
       </div>
 
       <ProjectFormDialog
