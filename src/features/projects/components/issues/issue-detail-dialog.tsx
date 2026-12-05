@@ -7,10 +7,22 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
 import { toApiError } from '@/lib/api-error'
 import { useDeleteIssue, useIssue, useUpdateIssue } from '../../issues.hooks'
+import { IssueComments } from './issue-comments'
 import type { ProjectMember } from '../../project-members.types'
 import { IssuePriorityBadge, IssueStatusBadge, IssueTypeBadge } from './issue-badges'
 import type { Issue } from '../../issues.types'
@@ -48,6 +60,7 @@ function IssueDetailForm({
   const [title, setTitle] = useState(issue.title)
   const [description, setDescription] = useState(issue.description ?? '')
   const [error, setError] = useState<string | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const memberName = (id: string | null) => {
     if (!id) return 'Unassigned'
@@ -63,10 +76,12 @@ function IssueDetailForm({
     }
   }
 
-  const onDelete = async () => {
-    if (!window.confirm('Delete this issue permanently?')) return
+  const handleDelete = async () => {
+    if (!issue || deleteMutation.isPending) return
     try {
+      setError(null)
       await deleteMutation.mutateAsync(issue.id)
+      setDeleteOpen(false)
       onClose()
     } catch (e) {
       setError(toApiError(e).message)
@@ -94,6 +109,7 @@ function IssueDetailForm({
             </Button>
           ) : null}
         </div>
+        <IssueComments issue={issue} canManage={canManage} />
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
       </div>
 
@@ -147,11 +163,30 @@ function IssueDetailForm({
         <div className="text-sm"><div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Created</div><div className="mt-1">{format(new Date(issue.createdAt), 'MMM d, yyyy HH:mm')}</div></div>
         <div className="text-sm"><div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Updated</div><div className="mt-1">{format(new Date(issue.updatedAt), 'MMM d, yyyy HH:mm')}</div></div>
         {canDelete ? (
-          <Button variant="outline" className="text-destructive hover:text-destructive w-full" onClick={onDelete} disabled={deleteMutation.isPending}>
+          <Button variant="outline" className="text-destructive hover:text-destructive w-full" onClick={() => setDeleteOpen(true)} disabled={deleteMutation.isPending}>
             {deleteMutation.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}Delete issue
           </Button>
         ) : null}
       </div>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete issue?</AlertDialogTitle>
+            <AlertDialogDescription>Are you sure you want to delete this issue? This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending} onClick={() => setDeleteOpen(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive' })}
+              onClick={(e) => { e.preventDefault(); void handleDelete() }}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -14,4 +14,5 @@ export const queryKeys = {
   issues: (projectId: string, filters?: Record<string, unknown>) =>
     ['issues', projectId, filters ?? {}] as const,
   issue: (issueId: string) => ['issue', issueId] as const,
+  issueComments: (issueId: string) => ['issue-comments', issueId] as const,
 } as const
