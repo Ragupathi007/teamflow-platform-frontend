@@ -6,12 +6,15 @@ import {
   Building2,
   CalendarDays,
   Clock3,
+  FolderKanban,
   Hash,
   Pencil,
+  Plus,
   ShieldCheck,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
+import { EmptyState } from '@/components/common/empty-state'
 import { ErrorState } from '@/components/feedback/error-state'
 import { LoadingState } from '@/components/feedback/loading-state'
 import { Button } from '@/components/ui/button'
@@ -24,6 +27,9 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
+import { ProjectCard } from '@/features/projects/components/project-card'
+import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
+import { useWorkspaceProjects } from '@/features/projects/projects.hooks'
 import { toApiError } from '@/lib/api-error'
 import { WorkspaceDeleteDialog } from '../components/workspace-delete-dialog'
 import { WorkspaceFormDialog } from '../components/workspace-form-dialog'
@@ -53,18 +59,19 @@ export function WorkspaceDetailPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const workspaceQuery = useWorkspace(workspaceId)
   const workspacesQuery = useWorkspaces()
+  const projectsQuery = useWorkspaceProjects(workspaceId)
   const { data: currentUser } = useCurrentUser()
   const navigate = useNavigate()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [createProjectOpen, setCreateProjectOpen] = useState(false)
 
   const workspace = workspaceQuery.data
-  const membership = workspacesQuery.data?.find(
-    (item) => item.id === workspaceId,
-  )
+  const membership = workspacesQuery.data?.find((item) => item.id === workspaceId)
   const role = membership?.role
   const canEdit = role === 'owner' || role === 'admin'
   const canDelete = role === 'owner'
+  const canCreateProject = role === 'owner' || role === 'admin'
 
   const backLink = (
     <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
@@ -109,6 +116,8 @@ export function WorkspaceDetailPage() {
     )
   }
 
+  const projects = projectsQuery.data ?? []
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       {backLink}
@@ -120,14 +129,10 @@ export function WorkspaceDetailPage() {
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {workspace.name}
-              </h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{workspace.name}</h1>
               {role ? <WorkspaceRoleBadge role={role} /> : null}
             </div>
-            <p className="text-muted-foreground mt-1 font-mono text-xs">
-              /{workspace.slug}
-            </p>
+            <p className="text-muted-foreground mt-1 font-mono text-xs">/{workspace.slug}</p>
           </div>
         </div>
 
@@ -155,9 +160,7 @@ export function WorkspaceDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle>About this workspace</CardTitle>
-            <CardDescription>
-              A shared space for your team&apos;s projects.
-            </CardDescription>
+            <CardDescription>A shared space for your team&apos;s projects.</CardDescription>
           </CardHeader>
           <CardContent>
             <p
@@ -182,11 +185,7 @@ export function WorkspaceDetailPage() {
             </DetailRow>
             <Separator />
             <DetailRow icon={ShieldCheck} label="Your role">
-              {role ? (
-                <WorkspaceRoleBadge role={role} />
-              ) : (
-                <span className="text-muted-foreground">Unavailable</span>
-              )}
+              {role ? <WorkspaceRoleBadge role={role} /> : <span className="text-muted-foreground">Unavailable</span>}
             </DetailRow>
             <Separator />
             <DetailRow icon={CalendarDays} label="Created">
@@ -200,6 +199,55 @@ export function WorkspaceDetailPage() {
         </Card>
       </div>
 
+      <section className="mt-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Projects</h2>
+            <p className="text-muted-foreground text-sm">Projects in this workspace.</p>
+          </div>
+          {canCreateProject ? (
+            <Button onClick={() => setCreateProjectOpen(true)}>
+              <Plus />
+              New project
+            </Button>
+          ) : null}
+        </div>
+
+        {projectsQuery.isLoading ? <LoadingState label="Loading projects..." /> : null}
+        {projectsQuery.isError ? (
+          <ErrorState
+            message={toApiError(projectsQuery.error).message}
+            onRetry={() => void projectsQuery.refetch()}
+          />
+        ) : null}
+        {!projectsQuery.isLoading && !projectsQuery.isError && projects.length === 0 ? (
+          <EmptyState
+            icon={FolderKanban}
+            title="No projects yet"
+            description={
+              canCreateProject
+                ? 'Create the first project to start organizing work.'
+                : 'Projects created by workspace admins will appear here.'
+            }
+            action={
+              canCreateProject ? (
+                <Button onClick={() => setCreateProjectOpen(true)}>
+                  <Plus />
+                  Create project
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : null}
+        {!projectsQuery.isLoading && !projectsQuery.isError && projects.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} workspaceId={workspace.id} />
+            ))}
+          </div>
+        ) : null}
+      </section>
+
       <div className="mt-6">
         <WorkspaceMembersCard
           workspaceId={workspace.id}
@@ -208,17 +256,17 @@ export function WorkspaceDetailPage() {
         />
       </div>
 
-      <WorkspaceFormDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        workspace={workspace}
-      />
-
+      <WorkspaceFormDialog open={editOpen} onOpenChange={setEditOpen} workspace={workspace} />
       <WorkspaceDeleteDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         workspace={workspace}
         onDeleted={() => navigate('/workspaces', { replace: true })}
+      />
+      <ProjectFormDialog
+        open={createProjectOpen}
+        onOpenChange={setCreateProjectOpen}
+        workspaceId={workspace.id}
       />
     </main>
   )
