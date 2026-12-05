@@ -16,10 +16,9 @@ import type { Issue } from '../../issues.types'
 
 interface IssueCommentsProps {
   issue: Issue
-  canManage: boolean
 }
 
-export function IssueComments({ issue, canManage }: IssueCommentsProps) {
+export function IssueComments({ issue }: IssueCommentsProps) {
   const commentsQuery = useIssueComments(issue.id)
   const createMutation = useCreateIssueComment(issue.id)
   const updateMutation = useUpdateIssueComment(issue.id)
@@ -34,7 +33,7 @@ export function IssueComments({ issue, canManage }: IssueCommentsProps) {
 
   const comments = commentsQuery.data ?? []
 
-  const canEditComment = (comment: Comment) => canManage || comment.userId === currentUser?.id
+  const canEditComment = (comment: Comment) => comment.userId === currentUser?.id
 
   const handlePostComment = () => {
     const content = draft.trim()

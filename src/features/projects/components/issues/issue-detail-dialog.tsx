@@ -109,7 +109,7 @@ function IssueDetailForm({
             </Button>
           ) : null}
         </div>
-        <IssueComments issue={issue} canManage={canManage} />
+        <IssueComments issue={issue} />
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
       </div>
 
