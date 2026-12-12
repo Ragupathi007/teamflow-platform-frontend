@@ -108,10 +108,10 @@ export function useUpdateIssueStatus(projectId?: string) {
   >({
     mutationFn: ({ issueId, status }) =>
       updateIssueRequest(issueId, { status }),
-    onMutate: async ({ issueId, status }) => {
-      await queryClient.cancelQueries({ queryKey: ['issues'] })
-      await queryClient.cancelQueries({ queryKey: ['all-issues'] })
-      await queryClient.cancelQueries({ queryKey: queryKeys.issue(issueId) })
+    onMutate: ({ issueId, status }) => {
+      void queryClient.cancelQueries({ queryKey: ['issues'] })
+      void queryClient.cancelQueries({ queryKey: ['all-issues'] })
+      void queryClient.cancelQueries({ queryKey: queryKeys.issue(issueId) })
 
       const previousProjectLists = queryClient.getQueriesData<Issue[]>({
         queryKey: projectId ? ['issues', projectId] : ['issues'],

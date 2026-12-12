@@ -3,12 +3,16 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   PointerSensor,
   TouchSensor,
   closestCorners,
   defaultDropAnimationSideEffects,
+  pointerWithin,
+  rectIntersection,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
@@ -35,12 +39,12 @@ interface KanbanBoardProps {
 }
 
 const DROP_ANIMATION: DropAnimation = {
-  duration: 220,
+  duration: 200,
   easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   sideEffects: defaultDropAnimationSideEffects({
     styles: {
       active: {
-        opacity: '0.4',
+        opacity: '0',
       },
     },
   }),
@@ -49,6 +53,7 @@ const DROP_ANIMATION: DropAnimation = {
 function buildGroupedColumns(
   issues: BoardIssue[],
   orderOverrides: Partial<Record<IssueStatus, string[]>> = {},
+  optimisticStatuses: Record<string, IssueStatus> = {},
 ): Record<IssueStatus, BoardIssue[]> {
   const grouped: Record<IssueStatus, BoardIssue[]> = {
     backlog: [],
@@ -59,7 +64,12 @@ function buildGroupedColumns(
   }
 
   for (const issue of issues) {
-    grouped[issue.status]?.push(issue)
+    const effectiveStatus = optimisticStatuses[issue.id] ?? issue.status
+    const entry =
+      effectiveStatus === issue.status
+        ? issue
+        : { ...issue, status: effectiveStatus }
+    grouped[effectiveStatus]?.push(entry)
   }
 
   for (const status of ISSUE_STATUSES) {
@@ -74,6 +84,42 @@ function buildGroupedColumns(
   }
 
   return grouped
+}
+
+function findStatusInColumns(
+  id: string,
+  source: Record<IssueStatus, BoardIssue[]>,
+): IssueStatus | null {
+  if (ISSUE_STATUSES.includes(id as IssueStatus)) {
+    return id as IssueStatus
+  }
+  for (const status of ISSUE_STATUSES) {
+    if (source[status].some((item) => item.id === id)) {
+      return status
+    }
+  }
+  return null
+}
+
+/**
+ * Pointer-first collision detection for Kanban boards:
+ * prioritizes exact card/column under pointer, then rect intersection, then closestCorners.
+ */
+const kanbanCollisionDetection: CollisionDetection = (args) => {
+  const pointerCollisions = pointerWithin(args)
+  if (pointerCollisions.length > 0) {
+    const itemCollision = pointerCollisions.find(
+      (c) => !ISSUE_STATUSES.includes(String(c.id) as IssueStatus),
+    )
+    return itemCollision ? [itemCollision] : pointerCollisions
+  }
+
+  const intersectionCollisions = rectIntersection(args)
+  if (intersectionCollisions.length > 0) {
+    return intersectionCollisions
+  }
+
+  return closestCorners(args)
 }
 
 export function KanbanBoard({
@@ -91,11 +137,15 @@ export function KanbanBoard({
   const [orderOverrides, setOrderOverrides] = useState<
     Partial<Record<IssueStatus, string[]>>
   >({})
+  const [optimisticStatuses, setOptimisticStatuses] = useState<
+    Record<string, IssueStatus>
+  >({})
   const [dragColumns, setDragColumns] = useState<Record<
     IssueStatus,
     BoardIssue[]
   > | null>(null)
   const [activeIssueId, setActiveIssueId] = useState<string | null>(null)
+  const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null)
   const [activeOverStatus, setActiveOverStatus] = useState<IssueStatus | null>(
     null,
   )
@@ -104,42 +154,25 @@ export function KanbanBoard({
   )
   const lastDragEndRef = useRef<number>(0)
   const dragOriginStatusRef = useRef<IssueStatus | null>(null)
+  const dragColumnsRef = useRef<Record<IssueStatus, BoardIssue[]> | null>(null)
 
   const serverColumns = useMemo(
-    () => buildGroupedColumns(issues, orderOverrides),
-    [issues, orderOverrides],
+    () => buildGroupedColumns(issues, orderOverrides, optimisticStatuses),
+    [issues, orderOverrides, optimisticStatuses],
   )
 
   const columns = dragColumns ?? serverColumns
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: { distance: 5 },
+      activationConstraint: { distance: 6 },
     }),
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 180, tolerance: 6 },
+      activationConstraint: { delay: 160, tolerance: 8 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
-  )
-
-  const findContainerStatus = useCallback(
-    (
-      id: string,
-      source: Record<IssueStatus, BoardIssue[]> = columns,
-    ): IssueStatus | null => {
-      if (ISSUE_STATUSES.includes(id as IssueStatus)) {
-        return id as IssueStatus
-      }
-      for (const status of ISSUE_STATUSES) {
-        if (source[status].some((item) => item.id === id)) {
-          return status
-        }
-      }
-      return null
-    },
-    [columns],
   )
 
   const activeIssue = useMemo(() => {
@@ -162,7 +195,7 @@ export function KanbanBoard({
 
   const handleSelectIssue = useCallback(
     (issue: BoardIssue) => {
-      if (Date.now() - lastDragEndRef.current < 160) {
+      if (Date.now() - lastDragEndRef.current < 180) {
         return
       }
       onSelectIssue(issue)
@@ -180,6 +213,12 @@ export function KanbanBoard({
         return
       }
 
+      // Synchronous optimistic placement so drop animation lands in target column immediately
+      setOptimisticStatuses((prev) => ({
+        ...prev,
+        [issueId]: targetStatus,
+      }))
+
       setPendingIssueIds((prev) => {
         const next = new Set(prev)
         next.add(issueId)
@@ -190,6 +229,11 @@ export function KanbanBoard({
         { issueId, status: targetStatus },
         {
           onSettled: () => {
+            setOptimisticStatuses((prev) => {
+              const next = { ...prev }
+              delete next[issueId]
+              return next
+            })
             setPendingIssueIds((prev) => {
               const next = new Set(prev)
               next.delete(issueId)
@@ -211,10 +255,19 @@ export function KanbanBoard({
 
   const handleDragStart = (event: DragStartEvent) => {
     const id = String(event.active.id)
-    const snapshot = buildGroupedColumns(issues, orderOverrides)
+    const snapshot = buildGroupedColumns(
+      issues,
+      orderOverrides,
+      optimisticStatuses,
+    )
+    const initialWidth = event.active.rect.current.initial?.width ?? null
+
+    dragColumnsRef.current = snapshot
     setDragColumns(snapshot)
     setActiveIssueId(id)
-    const origin = findContainerStatus(id, snapshot)
+    setActiveCardWidth(initialWidth)
+
+    const origin = findStatusInColumns(id, snapshot)
     dragOriginStatusRef.current = origin
     setActiveOverStatus(origin)
   }
@@ -225,47 +278,57 @@ export function KanbanBoard({
 
     const activeId = String(active.id)
     const overId = String(over.id)
+    const current = dragColumnsRef.current ?? serverColumns
+    const activeContainer = findStatusInColumns(activeId, current)
+    const overContainer = findStatusInColumns(overId, current)
 
-    setDragColumns((prev) => {
-      const current = prev ?? serverColumns
-      const activeContainer = findContainerStatus(activeId, current)
-      const overContainer = findContainerStatus(overId, current)
+    if (!activeContainer || !overContainer) return
 
+    if (activeOverStatus !== overContainer) {
       setActiveOverStatus(overContainer)
+    }
 
-      if (
-        !activeContainer ||
-        !overContainer ||
-        activeContainer === overContainer
-      ) {
-        return current
-      }
+    if (activeContainer === overContainer) {
+      return
+    }
 
-      const sourceItems = current[activeContainer]
-      const targetItems = current[overContainer]
-      const activeIndex = sourceItems.findIndex((item) => item.id === activeId)
-      if (activeIndex === -1) return current
+    const sourceItems = current[activeContainer]
+    const targetItems = current[overContainer]
+    const activeIndex = sourceItems.findIndex((item) => item.id === activeId)
+    if (activeIndex === -1) return
 
-      const overIndex = targetItems.findIndex((item) => item.id === overId)
-      const movingItem = {
-        ...sourceItems[activeIndex],
-        status: overContainer,
-      }
+    const overIndex = targetItems.findIndex((item) => item.id === overId)
+    const translatedRect = active.rect.current.translated
+    const activeCenterY = translatedRect
+      ? translatedRect.top + translatedRect.height / 2
+      : null
+    const isBelowOverItem =
+      overIndex >= 0 &&
+      activeCenterY !== null &&
+      activeCenterY > over.rect.top + over.rect.height / 2
 
-      const nextSource = sourceItems.filter((item) => item.id !== activeId)
-      const insertAt = overIndex >= 0 ? overIndex : targetItems.length
-      const nextTarget = [
+    const insertAt =
+      overIndex >= 0
+        ? overIndex + (isBelowOverItem ? 1 : 0)
+        : targetItems.length
+
+    const movingItem: BoardIssue = {
+      ...sourceItems[activeIndex],
+      status: overContainer,
+    }
+
+    const nextColumns: Record<IssueStatus, BoardIssue[]> = {
+      ...current,
+      [activeContainer]: sourceItems.filter((item) => item.id !== activeId),
+      [overContainer]: [
         ...targetItems.slice(0, insertAt),
         movingItem,
         ...targetItems.slice(insertAt),
-      ]
+      ],
+    }
 
-      return {
-        ...current,
-        [activeContainer]: nextSource,
-        [overContainer]: nextTarget,
-      }
-    })
+    dragColumnsRef.current = nextColumns
+    setDragColumns(nextColumns)
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -273,65 +336,104 @@ export function KanbanBoard({
     const { active, over } = event
     const activeId = String(active.id)
     const originStatus = dragOriginStatusRef.current
-    const currentSnapshot = dragColumns ?? serverColumns
+    const currentSnapshot = dragColumnsRef.current ?? serverColumns
 
     setActiveIssueId(null)
+    setActiveCardWidth(null)
     setActiveOverStatus(null)
     dragOriginStatusRef.current = null
 
     if (!canManage || !over) {
+      dragColumnsRef.current = null
       setDragColumns(null)
       return
     }
 
     const overId = String(over.id)
-    const activeContainer = findContainerStatus(activeId, currentSnapshot)
-    const overContainer = findContainerStatus(overId, currentSnapshot)
+    const activeContainer = findStatusInColumns(activeId, currentSnapshot)
+    const overContainer = findStatusInColumns(overId, currentSnapshot)
 
     if (!activeContainer || !overContainer) {
+      dragColumnsRef.current = null
       setDragColumns(null)
       return
     }
 
-    if (activeContainer === overContainer) {
-      const list = currentSnapshot[activeContainer]
-      const oldIndex = list.findIndex((item) => item.id === activeId)
-      const newIndex = list.findIndex((item) => item.id === overId)
-      if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        const reordered = arrayMove(list, oldIndex, newIndex).map((i) => i.id)
-        setOrderOverrides((prev) => ({
-          ...prev,
-          [activeContainer]: reordered,
-        }))
-      } else {
-        setOrderOverrides((prev) => ({
-          ...prev,
-          [overContainer]: list.map((i) => i.id),
-        }))
+    const targetContainer = overContainer
+    let nextIds: string[]
+
+    if (activeContainer === targetContainer) {
+      const targetList = currentSnapshot[targetContainer]
+      nextIds = targetList.map((i) => i.id)
+      if (activeId !== overId) {
+        const oldIndex = targetList.findIndex((item) => item.id === activeId)
+        const newIndex = targetList.findIndex((item) => item.id === overId)
+        if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+          nextIds = arrayMove(targetList, oldIndex, newIndex).map((i) => i.id)
+        }
       }
+    } else {
+      const targetItems = currentSnapshot[targetContainer].filter(
+        (item) => item.id !== activeId,
+      )
+      const overIndex = targetItems.findIndex((item) => item.id === overId)
+      const translatedRect = active.rect.current.translated
+      const activeCenterY = translatedRect
+        ? translatedRect.top + translatedRect.height / 2
+        : null
+      const isBelowOverItem =
+        overIndex >= 0 &&
+        activeCenterY !== null &&
+        activeCenterY > over.rect.top + over.rect.height / 2
+      const insertAt =
+        overIndex >= 0
+          ? overIndex + (isBelowOverItem ? 1 : 0)
+          : targetItems.length
+      nextIds = [
+        ...targetItems.slice(0, insertAt).map((i) => i.id),
+        activeId,
+        ...targetItems.slice(insertAt).map((i) => i.id),
+      ]
     }
 
+    setOrderOverrides((prev) => {
+      const next: Partial<Record<IssueStatus, string[]>> = {
+        ...prev,
+        [targetContainer]: nextIds,
+      }
+      if (originStatus && originStatus !== targetContainer && prev[originStatus]) {
+        next[originStatus] = prev[originStatus]?.filter((id) => id !== activeId)
+      }
+      return next
+    })
+
+    if (originStatus && targetContainer !== originStatus) {
+      persistStatusChange(activeId, targetContainer)
+    }
+
+    dragColumnsRef.current = null
     setDragColumns(null)
-
-    if (originStatus && overContainer !== originStatus) {
-      persistStatusChange(activeId, overContainer)
-    } else if (activeContainer !== originStatus) {
-      persistStatusChange(activeId, activeContainer)
-    }
   }
 
   const handleDragCancel = () => {
     lastDragEndRef.current = Date.now()
     setActiveIssueId(null)
+    setActiveCardWidth(null)
     setActiveOverStatus(null)
     dragOriginStatusRef.current = null
+    dragColumnsRef.current = null
     setDragColumns(null)
   }
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={kanbanCollisionDetection}
+      measuring={{
+        droppable: {
+          strategy: MeasuringStrategy.Always,
+        },
+      }}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -358,7 +460,12 @@ export function KanbanBoard({
 
       <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeIssue ? (
-          <div className="w-[290px]">
+          <div
+            style={
+              activeCardWidth ? { width: `${activeCardWidth}px` } : undefined
+            }
+            className={activeCardWidth ? undefined : 'w-[280px]'}
+          >
             <KanbanCardSurface
               issue={activeIssue}
               projectKey={activeIssue.projectKey ?? projectKey}
