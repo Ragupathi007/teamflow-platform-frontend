@@ -1,8 +1,8 @@
-import { ReactNode } from 'react'
+import React from 'react'
 
 export interface NotificationBadgeProps {
     unreadCount: number
-    children: ReactNode
+    children: React.ReactNode
 }
 
 export function NotificationBadge({ unreadCount, children }: NotificationBadgeProps) {
