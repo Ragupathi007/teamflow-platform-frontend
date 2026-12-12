@@ -80,8 +80,8 @@ function SidebarNavItem({
         'group relative flex w-full items-center gap-3 rounded-sm px-3 py-2 text-[13px] font-medium transition-all duration-150',
         isCompact && 'justify-center px-2',
         isActive
-          ? 'bg-primary/18 text-white shadow-[inset_0_0_0_1px_rgba(79,107,255,0.35)]'
-          : 'text-[#98A0AB] hover:bg-white/[0.06] hover:text-white',
+          ? 'bg-primary/20 text-white shadow-[inset_0_0_0_1px_rgba(79,107,255,0.4)]'
+          : 'text-[#98A0AB] hover:translate-x-0.5 hover:bg-white/[0.06] hover:text-white',
       )}
     >
       {isActive && !isCompact ? (
@@ -193,7 +193,7 @@ export function AppSidebar({
       {/* Brand header */}
       <div
         className={cn(
-          'flex h-15 shrink-0 items-center border-b border-white/[0.08] px-3',
+          'flex h-14 shrink-0 items-center border-b border-white/[0.08] px-3',
           isCompact ? 'justify-center' : 'gap-3 px-4',
         )}
       >

@@ -9,8 +9,8 @@ interface PageContainerProps {
 }
 
 const sizeClasses = {
-  default: 'max-w-6xl',
-  wide: 'max-w-7xl',
+  default: 'max-w-[1200px]',
+  wide: 'max-w-[1440px]',
   full: 'max-w-none',
 } as const
 
@@ -22,7 +22,7 @@ export function PageContainer({
   return (
     <main
       className={cn(
-        'mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-7',
+        'mx-auto w-full px-4 py-5 sm:px-6 lg:px-8 lg:py-6',
         sizeClasses[size],
         className,
       )}

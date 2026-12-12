@@ -1,65 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { format } from 'date-fns'
-import {
-  KanbanSquare,
-  ListTodo,
-  Plus,
-  RotateCcw,
-  Search,
-  X,
-} from 'lucide-react'
+import { KanbanSquare, Plus, RotateCcw } from 'lucide-react'
 import { EmptyState } from '@/components/common/empty-state'
-import { PageContainer } from '@/components/common/page-container'
 import { PageHeader } from '@/components/common/page-header'
-import { UserAvatar } from '@/components/common/user-avatar'
 import { ErrorState } from '@/components/feedback/error-state'
-import { LoadingState } from '@/components/feedback/loading-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { useWorkspaces } from '@/features/workspaces/workspaces.hooks'
 import { toApiError } from '@/lib/api-error'
-import {
-  IssuePriorityBadge,
-  IssueStatusBadge,
-  IssueTypeBadge,
-} from '../components/issues/issue-badges'
 import { IssueCreateDialog } from '../components/issues/issue-create-dialog'
 import { IssueDetailDialog } from '../components/issues/issue-detail-dialog'
-import {
-  ISSUE_PRIORITIES,
-  ISSUE_STATUSES,
-  ISSUE_TYPES,
-} from '../issues.constants'
+import { IssuesFilterBar } from '../components/issues/issues-filter-bar'
+import { KanbanBoard } from '../components/issues/kanban-board'
+import type { BoardIssue } from '../components/issues/kanban-card'
+import { ISSUE_STATUSES } from '../issues.constants'
 import { useAllIssues } from '../issues.hooks'
-import type {
-  GlobalIssue,
-  IssueFilters,
-  IssuePriority,
-  IssueSortBy,
-  IssueStatus,
-  IssueType,
-  SortOrder,
-} from '../issues.types'
-import { formatIssueLabel } from '../issues.utils'
+import type { IssueFilters, IssueStatus } from '../issues.types'
 import { useProjectMembers } from '../project-members.hooks'
 import { useAllProjects } from '../projects.hooks'
 
@@ -73,13 +31,38 @@ const DEFAULT_FILTERS: IssueFilters = {
   sortOrder: 'desc',
 }
 
+function KanbanBoardSkeleton() {
+  return (
+    <div className="flex h-full gap-3.5 overflow-x-auto pb-2">
+      {ISSUE_STATUSES.map((status) => (
+        <div
+          key={status}
+          className="bg-surface-subtle/90 border-border flex h-full min-w-[272px] flex-1 flex-col rounded-lg border p-3.5"
+        >
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-5 w-7 rounded-full" />
+          </div>
+          <div className="mt-4 space-y-2.5">
+            <Skeleton className="h-28 w-full rounded-md" />
+            <Skeleton className="h-24 w-full rounded-md" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function IssuesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: currentUser } = useCurrentUser()
   const workspacesQuery = useWorkspaces()
   const projectsQuery = useAllProjects({ limit: 100, offset: 0 })
 
-  const workspaces = workspacesQuery.data ?? []
+  const workspaces = useMemo(
+    () => workspacesQuery.data ?? [],
+    [workspacesQuery.data],
+  )
   const projects = useMemo(
     () => projectsQuery.data ?? [],
     [projectsQuery.data],
@@ -88,21 +71,22 @@ export function IssuesPage() {
   const [filters, setFilters] = useState<IssueFilters>(DEFAULT_FILTERS)
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const pageSize = 25
 
   const [createOpen, setCreateOpen] = useState(false)
+  const [createDefaultStatus, setCreateDefaultStatus] =
+    useState<IssueStatus>('todo')
   const [selectedIssue, setSelectedIssue] = useState<{
     id: string
     projectId: string
     projectKey: string
+    projectName?: string
     workspaceId: string
   } | null>(null)
 
   const urlIssueId = searchParams.get('issueId')
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(searchInput), 250)
+    const timer = window.setTimeout(() => setDebouncedSearch(searchInput), 220)
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
@@ -115,29 +99,48 @@ export function IssuesPage() {
     () => ({
       ...filters,
       search: debouncedSearch || undefined,
-      limit: pageSize,
-      offset: page * pageSize,
+      limit: 100,
+      offset: 0,
     }),
-    [filters, debouncedSearch, page],
+    [filters, debouncedSearch],
   )
 
   const issuesQuery = useAllIssues(queryFilters)
   const issues = useMemo(() => issuesQuery.data ?? [], [issuesQuery.data])
 
-  // Resolve target issue if navigated via ?issueId=
+  const statusStats = useMemo(() => {
+    let inProgress = 0
+    let done = 0
+    for (const item of issues) {
+      if (item.status === 'in_progress' || item.status === 'in_review') {
+        inProgress += 1
+      } else if (item.status === 'done') {
+        done += 1
+      }
+    }
+    return { total: issues.length, inProgress, done }
+  }, [issues])
+
   const activeIssueId = selectedIssue?.id ?? urlIssueId ?? null
+  const matchedUrlIssue = urlIssueId
+    ? issues.find((i) => i.id === urlIssueId)
+    : undefined
   const activeProjectId =
     selectedIssue?.projectId ??
-    issues.find((i) => i.id === activeIssueId)?.projectId ??
+    matchedUrlIssue?.projectId ??
     (filters.projectId !== 'all' ? filters.projectId : undefined) ??
     projects[0]?.id ??
     ''
   const activeProject = projects.find((p) => p.id === activeProjectId)
   const activeProjectKey =
     selectedIssue?.projectKey ??
-    issues.find((i) => i.id === activeIssueId)?.projectKey ??
+    matchedUrlIssue?.projectKey ??
     activeProject?.key ??
     'ISS'
+  const activeProjectName =
+    selectedIssue?.projectName ??
+    matchedUrlIssue?.projectName ??
+    activeProject?.name
 
   const createProjectId =
     filters.projectId && filters.projectId !== 'all'
@@ -148,21 +151,28 @@ export function IssuesPage() {
   const createMembersQuery = useProjectMembers(createProjectId || undefined)
 
   const activeWorkspaceRole = workspaces.find(
-    (w) => w.id === (selectedIssue?.workspaceId ?? activeProject?.workspaceId),
+    (w) =>
+      w.id ===
+      (selectedIssue?.workspaceId ??
+        matchedUrlIssue?.workspaceId ??
+        activeProject?.workspaceId),
   )?.role
   const detailMembers = detailMembersQuery.data ?? []
   const myProjectRole = detailMembers.find(
     (m) => m.userId === currentUser?.id,
   )?.role
 
-  const canManage =
+  const canManageDetail =
     activeWorkspaceRole === 'owner' ||
     activeWorkspaceRole === 'admin' ||
     ['lead', 'admin', 'member'].includes(myProjectRole ?? '')
-  const canDelete =
+  const canDeleteDetail =
     activeWorkspaceRole === 'owner' ||
     activeWorkspaceRole === 'admin' ||
     ['lead', 'admin'].includes(myProjectRole ?? '')
+
+  // On the cross-project board, allow drag interactions for members (backend enforces exact per-project RBAC and rolls back if restricted)
+  const canDragOnBoard = Boolean(currentUser) && projects.length > 0
 
   const hasFilters =
     Boolean(searchInput.trim()) ||
@@ -178,20 +188,21 @@ export function IssuesPage() {
     setFilters(DEFAULT_FILTERS)
     setSearchInput('')
     setDebouncedSearch('')
-    setPage(0)
   }
 
-  const updateFilter = (patch: Partial<IssueFilters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }))
-    setPage(0)
+  const openCreateWithStatus = (status: IssueStatus = 'todo') => {
+    setCreateDefaultStatus(status)
+    setCreateOpen(true)
   }
 
-  const handleSelectIssue = (issue: GlobalIssue) => {
+  const handleSelectBoardIssue = (issue: BoardIssue) => {
+    const matched = issues.find((i) => i.id === issue.id)
     setSelectedIssue({
       id: issue.id,
       projectId: issue.projectId,
-      projectKey: issue.projectKey,
-      workspaceId: issue.workspaceId,
+      projectKey: matched?.projectKey ?? issue.projectKey ?? 'ISS',
+      projectName: matched?.projectName ?? issue.projectName,
+      workspaceId: matched?.workspaceId ?? activeProject?.workspaceId ?? '',
     })
   }
 
@@ -205,337 +216,97 @@ export function IssuesPage() {
     }
   }
 
+  const visibleStatuses =
+    filters.status && filters.status !== 'all'
+      ? [filters.status]
+      : ISSUE_STATUSES
+
   return (
-    <PageContainer>
+    <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col overflow-hidden px-4 py-5 sm:px-6 lg:px-8">
       <PageHeader
         eyebrow="Work items"
         title="Issues"
-        description="Search, filter, and manage issues across all of your projects."
+        description="Track, prioritize, and move work across workflow stages."
+        meta={
+          !issuesQuery.isLoading && !issuesQuery.isError ? (
+            <>
+              <Badge variant="neutral" className="tabular-nums">
+                {statusStats.total} total
+              </Badge>
+              <Badge variant="warning" className="tabular-nums">
+                {statusStats.inProgress} active
+              </Badge>
+              <Badge variant="success" className="tabular-nums">
+                {statusStats.done} done
+              </Badge>
+            </>
+          ) : undefined
+        }
         actions={
           createProjectId ? (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Button size="sm" onClick={() => openCreateWithStatus('todo')}>
               <Plus />
               Create issue
             </Button>
           ) : null
         }
+        className="mb-4 pb-4"
       />
 
-      {/* Unified Filter Bar */}
-      <div className="border-border bg-surface mb-6 flex flex-col gap-3 rounded-lg border p-3.5 shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <Search
-              className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value)
-                setPage(0)
-              }}
-              placeholder="Search issue title or description..."
-              className="pr-8 pl-9"
-              aria-label="Search issues"
-            />
-            {searchInput ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('')
-                  setPage(0)
-                }}
-                aria-label="Clear search"
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
+      <IssuesFilterBar
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        filters={filters}
+        onFiltersChange={setFilters}
+        onResetFilters={resetFilters}
+        workspaces={workspaces}
+        projects={filteredProjects}
+      />
 
-          <Select
-            value={filters.workspaceId ?? 'all'}
-            onValueChange={(v) =>
-              updateFilter({ workspaceId: v, projectId: 'all' })
-            }
-          >
-            <SelectTrigger className="w-[170px] text-xs" aria-label="Workspace">
-              <SelectValue placeholder="All workspaces" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All workspaces</SelectItem>
-              {workspaces.map((ws) => (
-                <SelectItem key={ws.id} value={ws.id}>
-                  {ws.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.projectId ?? 'all'}
-            onValueChange={(v) => updateFilter({ projectId: v })}
-          >
-            <SelectTrigger className="w-[175px] text-xs" aria-label="Project">
-              <SelectValue placeholder="All projects" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All projects</SelectItem>
-              {filteredProjects.map((proj) => (
-                <SelectItem key={proj.id} value={proj.id}>
-                  {proj.key} · {proj.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.status ?? 'all'}
-            onValueChange={(v) =>
-              updateFilter({ status: v as IssueStatus | 'all' })
-            }
-          >
-            <SelectTrigger className="w-[135px] text-xs" aria-label="Status">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              {ISSUE_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {formatIssueLabel(s)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.priority ?? 'all'}
-            onValueChange={(v) =>
-              updateFilter({ priority: v as IssuePriority | 'all' })
-            }
-          >
-            <SelectTrigger className="w-[135px] text-xs" aria-label="Priority">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All priorities</SelectItem>
-              {ISSUE_PRIORITIES.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {formatIssueLabel(p)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.type ?? 'all'}
-            onValueChange={(v) =>
-              updateFilter({ type: v as IssueType | 'all' })
-            }
-          >
-            <SelectTrigger className="w-[125px] text-xs" aria-label="Type">
-              <SelectValue placeholder="Type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              {ISSUE_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {formatIssueLabel(t)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.sortBy ?? 'updatedAt'}
-            onValueChange={(v) => updateFilter({ sortBy: v as IssueSortBy })}
-          >
-            <SelectTrigger className="w-[140px] text-xs" aria-label="Sort by">
-              <SelectValue placeholder="Sort by" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="updatedAt">Updated date</SelectItem>
-              <SelectItem value="createdAt">Created date</SelectItem>
-              <SelectItem value="priority">Priority</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.sortOrder ?? 'desc'}
-            onValueChange={(v) => updateFilter({ sortOrder: v as SortOrder })}
-          >
-            <SelectTrigger className="w-[130px] text-xs" aria-label="Order">
-              <SelectValue placeholder="Order" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="desc">Descending</SelectItem>
-              <SelectItem value="asc">Ascending</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {hasFilters ? (
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              <RotateCcw />
-              Reset
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {issuesQuery.isLoading ? (
-        <LoadingState label="Loading issues..." />
-      ) : issuesQuery.isError ? (
-        <ErrorState
-          message={toApiError(issuesQuery.error).message}
-          onRetry={() => void issuesQuery.refetch()}
-        />
-      ) : issues.length === 0 ? (
-        <EmptyState
-          icon={hasFilters ? Search : ListTodo}
-          title={hasFilters ? 'No matching issues' : 'No issues yet'}
-          description={
-            hasFilters
-              ? 'Adjust or reset your filters to view matching issues.'
-              : projects.length === 0
-                ? 'Create a project first to start tracking issues.'
-                : 'Create your first issue to start tracking work.'
-          }
-          action={
-            hasFilters ? (
-              <Button variant="outline" size="sm" onClick={resetFilters}>
-                <RotateCcw />
-                Reset filters
-              </Button>
-            ) : createProjectId ? (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus />
-                Create issue
-              </Button>
-            ) : (
+      <div className="min-h-0 flex-1">
+        {issuesQuery.isLoading ? (
+          <KanbanBoardSkeleton />
+        ) : issuesQuery.isError ? (
+          <ErrorState
+            message={toApiError(issuesQuery.error).message}
+            onRetry={() => void issuesQuery.refetch()}
+          />
+        ) : projects.length === 0 ? (
+          <EmptyState
+            icon={KanbanSquare}
+            title="No projects available"
+            description="Create a project first so you can organize and track issues on the board."
+            action={
               <Button asChild size="sm">
                 <Link to="/projects">Go to Projects</Link>
               </Button>
-            )
-          }
-        />
-      ) : (
-        <>
-          <Card className="overflow-hidden py-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-surface-subtle">
-                  <TableHead className="w-28">Key</TableHead>
-                  <TableHead className="min-w-[240px]">Title</TableHead>
-                  <TableHead className="hidden md:table-cell">Project</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead className="hidden sm:table-cell">Assignee</TableHead>
-                  <TableHead className="hidden xl:table-cell">Updated</TableHead>
-                  <TableHead className="w-24 text-right">Board</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {issues.map((issue) => (
-                  <TableRow
-                    key={issue.id}
-                    tabIndex={0}
-                    className="cursor-pointer"
-                    onClick={() => handleSelectIssue(issue)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        handleSelectIssue(issue)
-                      }
-                    }}
-                  >
-                    <TableCell className="text-muted-foreground font-mono text-xs font-medium">
-                      {issue.projectKey}-{issue.issueNumber}
-                    </TableCell>
-                    <TableCell className="text-foreground max-w-[320px] truncate font-medium">
-                      {issue.title}
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      <Badge variant="neutral" className="max-w-36 truncate">
-                        {issue.projectName}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <IssueTypeBadge type={issue.type} />
-                    </TableCell>
-                    <TableCell>
-                      <IssueStatusBadge status={issue.status} />
-                    </TableCell>
-                    <TableCell>
-                      <IssuePriorityBadge priority={issue.priority} />
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {issue.assigneeName ? (
-                        <div className="flex items-center gap-2">
-                          <UserAvatar name={issue.assigneeName} size="xs" />
-                          <span className="truncate text-xs">
-                            {issue.assigneeName}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">
-                          Unassigned
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground hidden text-xs tabular-nums xl:table-cell">
-                      {format(new Date(issue.updatedAt), 'MMM d, yyyy')}
-                    </TableCell>
-                    <TableCell
-                      className="text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                      >
-                        <Link
-                          to={`/workspaces/${issue.workspaceId}/projects/${issue.projectId}/issues`}
-                        >
-                          <KanbanSquare className="size-3.5" />
-                          Board
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <p className="text-muted-foreground text-sm tabular-nums">
-              Page {page + 1}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0 || issuesQuery.isFetching}
-              >
-                Previous
+            }
+          />
+        ) : issues.length === 0 && hasFilters ? (
+          <EmptyState
+            icon={KanbanSquare}
+            title="No matching issues"
+            description="No issues matched your active search or filter criteria."
+            action={
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                <RotateCcw />
+                Clear filters
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={issues.length < pageSize || issuesQuery.isFetching}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
+            }
+          />
+        ) : (
+          <KanbanBoard
+            issues={issues}
+            visibleStatuses={visibleStatuses}
+            showProjectBadge
+            canManage={canDragOnBoard}
+            onSelectIssue={handleSelectBoardIssue}
+            onCreateInStatus={
+              createProjectId ? openCreateWithStatus : undefined
+            }
+          />
+        )}
+      </div>
 
       {createProjectId ? (
         <IssueCreateDialog
@@ -543,6 +314,7 @@ export function IssuesPage() {
           onOpenChange={setCreateOpen}
           projectId={createProjectId}
           members={createMembersQuery.data ?? []}
+          defaultStatus={createDefaultStatus}
         />
       ) : null}
 
@@ -552,10 +324,11 @@ export function IssuesPage() {
         issueId={activeIssueId}
         projectId={activeProjectId}
         projectKey={activeProjectKey}
+        projectName={activeProjectName}
         members={detailMembers}
-        canManage={canManage}
-        canDelete={canDelete}
+        canManage={canManageDetail}
+        canDelete={canDeleteDetail}
       />
-    </PageContainer>
+    </div>
   )
 }

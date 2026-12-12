@@ -7,6 +7,7 @@ interface PageHeaderProps {
   description?: string
   leading?: ReactNode
   badge?: ReactNode
+  meta?: ReactNode
   actions?: ReactNode
   className?: string
 }
@@ -17,13 +18,14 @@ export function PageHeader({
   description,
   leading,
   badge,
+  meta,
   actions,
   className,
 }: PageHeaderProps) {
   return (
     <header
       className={cn(
-        'border-border/80 mb-6 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between',
+        'border-border/80 mb-5 flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-end sm:justify-between',
         className,
       )}
     >
@@ -31,12 +33,12 @@ export function PageHeader({
         {leading ? <div className="shrink-0">{leading}</div> : null}
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="text-primary mb-1 text-[11px] font-semibold tracking-wider uppercase">
+            <p className="text-primary mb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
               {eyebrow}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-foreground truncate text-2xl font-semibold tracking-tight">
+            <h1 className="text-foreground truncate text-2xl font-semibold tracking-[-0.02em] sm:text-[26px]">
               {title}
             </h1>
             {badge}
@@ -46,6 +48,7 @@ export function PageHeader({
               {description}
             </p>
           ) : null}
+          {meta ? <div className="mt-2.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
         </div>
       </div>
 

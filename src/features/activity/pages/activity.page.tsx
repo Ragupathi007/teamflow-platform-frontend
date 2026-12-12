@@ -141,7 +141,7 @@ export function ActivityPage() {
   }
 
   return (
-    <PageContainer size="default">
+    <PageContainer>
       <PageHeader
         eyebrow="Audit stream"
         title="Activity"

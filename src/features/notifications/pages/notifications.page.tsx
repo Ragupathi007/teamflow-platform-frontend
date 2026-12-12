@@ -112,7 +112,7 @@ export function NotificationsPage() {
   }
 
   return (
-    <PageContainer size="default">
+    <PageContainer>
       <PageHeader
         eyebrow="Inbox"
         title="Notifications"

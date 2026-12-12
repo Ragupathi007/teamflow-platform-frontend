@@ -12,6 +12,7 @@ import {
 } from './issues.api'
 import type {
   CreateIssueRequest,
+  GlobalIssue,
   Issue,
   IssueFilters,
   IssueStatus,
@@ -84,17 +85,19 @@ export function useUpdateIssue(projectId: string, issueId: string) {
       void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
       void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
+      void queryClient.invalidateQueries({ queryKey: ['activity'] })
       toast.success('Issue updated')
     },
   })
 }
 
 interface MoveIssueStatusContext {
-  previousLists: Array<[readonly unknown[], Issue[] | undefined]>
+  previousProjectLists: Array<[readonly unknown[], Issue[] | undefined]>
+  previousGlobalLists: Array<[readonly unknown[], GlobalIssue[] | undefined]>
   previousIssue: Issue | undefined
 }
 
-export function useUpdateIssueStatus(projectId: string) {
+export function useUpdateIssueStatus(projectId?: string) {
   const queryClient = useQueryClient()
 
   return useMutation<
@@ -106,11 +109,15 @@ export function useUpdateIssueStatus(projectId: string) {
     mutationFn: ({ issueId, status }) =>
       updateIssueRequest(issueId, { status }),
     onMutate: async ({ issueId, status }) => {
-      await queryClient.cancelQueries({ queryKey: ['issues', projectId] })
+      await queryClient.cancelQueries({ queryKey: ['issues'] })
+      await queryClient.cancelQueries({ queryKey: ['all-issues'] })
       await queryClient.cancelQueries({ queryKey: queryKeys.issue(issueId) })
 
-      const previousLists = queryClient.getQueriesData<Issue[]>({
-        queryKey: ['issues', projectId],
+      const previousProjectLists = queryClient.getQueriesData<Issue[]>({
+        queryKey: projectId ? ['issues', projectId] : ['issues'],
+      })
+      const previousGlobalLists = queryClient.getQueriesData<GlobalIssue[]>({
+        queryKey: ['all-issues'],
       })
       const previousIssue = queryClient.getQueryData<Issue>(
         queryKeys.issue(issueId),
@@ -118,9 +125,19 @@ export function useUpdateIssueStatus(projectId: string) {
 
       const nowIso = new Date().toISOString()
 
-      for (const [key, list] of previousLists) {
-        if (!list) continue
+      for (const [key, list] of previousProjectLists) {
+        if (!Array.isArray(list)) continue
         queryClient.setQueryData<Issue[]>(
+          key,
+          list.map((item) =>
+            item.id === issueId ? { ...item, status, updatedAt: nowIso } : item,
+          ),
+        )
+      }
+
+      for (const [key, list] of previousGlobalLists) {
+        if (!Array.isArray(list)) continue
+        queryClient.setQueryData<GlobalIssue[]>(
           key,
           list.map((item) =>
             item.id === issueId ? { ...item, status, updatedAt: nowIso } : item,
@@ -136,11 +153,14 @@ export function useUpdateIssueStatus(projectId: string) {
         })
       }
 
-      return { previousLists, previousIssue }
+      return { previousProjectLists, previousGlobalLists, previousIssue }
     },
     onError: (error, variables, context) => {
       if (context) {
-        for (const [key, list] of context.previousLists) {
+        for (const [key, list] of context.previousProjectLists) {
+          queryClient.setQueryData(key, list)
+        }
+        for (const [key, list] of context.previousGlobalLists) {
           queryClient.setQueryData(key, list)
         }
         if (context.previousIssue) {
@@ -154,11 +174,11 @@ export function useUpdateIssueStatus(projectId: string) {
     },
     onSuccess: (updatedIssue) => {
       queryClient.setQueryData(queryKeys.issue(updatedIssue.id), updatedIssue)
-      const currentLists = queryClient.getQueriesData<Issue[]>({
-        queryKey: ['issues', projectId],
+      const currentProjectLists = queryClient.getQueriesData<Issue[]>({
+        queryKey: projectId ? ['issues', projectId] : ['issues'],
       })
-      for (const [key, list] of currentLists) {
-        if (!list) continue
+      for (const [key, list] of currentProjectLists) {
+        if (!Array.isArray(list)) continue
         queryClient.setQueryData<Issue[]>(
           key,
           list.map((item) =>
@@ -166,12 +186,27 @@ export function useUpdateIssueStatus(projectId: string) {
           ),
         )
       }
+      const currentGlobalLists = queryClient.getQueriesData<GlobalIssue[]>({
+        queryKey: ['all-issues'],
+      })
+      for (const [key, list] of currentGlobalLists) {
+        if (!Array.isArray(list)) continue
+        queryClient.setQueryData<GlobalIssue[]>(
+          key,
+          list.map((item) =>
+            item.id === updatedIssue.id
+              ? { ...item, ...updatedIssue }
+              : item,
+          ),
+        )
+      }
     },
     onSettled: (_data, _error, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['issues', projectId] })
+      void queryClient.invalidateQueries({ queryKey: ['issues'] })
       void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
       void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
+      void queryClient.invalidateQueries({ queryKey: ['activity'] })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.issue(variables.issueId),
       })
@@ -189,6 +224,7 @@ export function useDeleteIssue(projectId: string) {
       void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
       void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
+      void queryClient.invalidateQueries({ queryKey: ['activity'] })
       toast.success('Issue deleted')
     },
   })

@@ -150,7 +150,7 @@ export function ProfilePage() {
   }
 
   return (
-    <PageContainer size="default">
+    <PageContainer>
       <PageHeader
         eyebrow="Account"
         title="Profile & Settings"

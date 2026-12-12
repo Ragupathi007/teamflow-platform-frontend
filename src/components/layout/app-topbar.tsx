@@ -139,7 +139,7 @@ export function AppTopbar({
   const logoutMutation = useLogout()
 
   return (
-    <header className="border-border bg-surface/92 supports-[backdrop-filter]:bg-surface/85 flex h-15 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-md sm:px-6 lg:px-8">
+    <header className="border-border bg-surface/95 supports-[backdrop-filter]:bg-surface/85 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-md sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-2.5">
         <Button
           variant="ghost"

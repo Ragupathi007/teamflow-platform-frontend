@@ -1,5 +1,6 @@
-import { useDraggable } from '@dnd-kit/core'
+import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { formatDistanceToNow } from 'date-fns'
 import {
   ArrowRightLeft,
   Check,
@@ -9,6 +10,7 @@ import {
   UserX,
 } from 'lucide-react'
 import { UserAvatar } from '@/components/common/user-avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -32,66 +34,78 @@ import {
 } from '../../issues.constants'
 import type { Issue, IssueStatus } from '../../issues.types'
 import type { ProjectMember } from '../../project-members.types'
-import { IssuePriorityBadge } from './issue-badges'
+
+export type BoardIssue = Issue & {
+  projectKey?: string
+  projectName?: string
+  assigneeName?: string | null
+}
 
 interface KanbanCardProps {
-  issue: Issue
+  issue: BoardIssue
   projectKey: string
-  members: ProjectMember[]
+  members?: ProjectMember[]
+  showProjectBadge?: boolean
   canManage: boolean
   isPending?: boolean
-  onSelect: (issueId: string) => void
+  onSelect: (issue: BoardIssue) => void
   onMoveStatus: (issueId: string, status: IssueStatus) => void
 }
 
 interface KanbanCardSurfaceProps {
-  issue: Issue
+  issue: BoardIssue
   projectKey: string
   assigneeName: string | null
+  showProjectBadge?: boolean
   canManage: boolean
   isPending?: boolean
   isDragging?: boolean
   isOverlay?: boolean
-  onSelect?: (issueId: string) => void
+  onSelect?: (issue: BoardIssue) => void
   onMoveStatus?: (issueId: string, status: IssueStatus) => void
-  keyboardDragProps?: Record<string, unknown>
+  dragHandleProps?: Record<string, unknown>
 }
 
 export function KanbanCardSurface({
   issue,
   projectKey,
   assigneeName,
+  showProjectBadge = false,
   canManage,
   isPending = false,
   isDragging = false,
   isOverlay = false,
   onSelect,
   onMoveStatus,
-  keyboardDragProps,
+  dragHandleProps,
 }: KanbanCardSurfaceProps) {
   const typeMeta = ISSUE_TYPE_META[issue.type]
   const TypeIcon = typeMeta.icon
   const priorityMeta = ISSUE_PRIORITY_META[issue.priority]
   const PriorityIcon = priorityMeta.icon
+  const resolvedKey = issue.projectKey ?? projectKey
 
   const handleOpen = () => {
     if (isDragging || isOverlay) return
-    onSelect?.(issue.id)
+    onSelect?.(issue)
   }
 
   return (
     <div
       onClick={handleOpen}
       className={cn(
-        'bg-surface border-border group relative rounded-md border p-3.5 text-left shadow-[var(--shadow-card)] transition-all duration-150 select-none',
+        'bg-surface border-border group relative rounded-md border p-3.5 text-left transition-[box-shadow,border-color,transform,opacity] duration-150 select-none',
+        !isDragging && !isOverlay && 'shadow-[var(--shadow-card)]',
         !isOverlay &&
-          'hover:border-primary/35 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] cursor-pointer',
-        isDragging && 'opacity-40',
-        isOverlay && 'border-primary/50 shadow-[var(--shadow-overlay)] ring-2 ring-primary/15',
+          'hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] cursor-pointer',
+        isDragging &&
+          'border-primary/40 bg-primary/[0.04] border-dashed opacity-35 shadow-none',
+        isOverlay &&
+          'border-primary/55 scale-[1.025] -rotate-[0.6deg] shadow-[var(--shadow-overlay)] ring-2 ring-primary/15 cursor-grabbing',
         isPending && 'opacity-80',
       )}
     >
-      {/* Full-card accessible keyboard trigger (no nested interactive children) */}
+      {/* Accessible full-card click target */}
       {!isOverlay ? (
         <button
           type="button"
@@ -99,25 +113,26 @@ export function KanbanCardSurface({
             e.stopPropagation()
             handleOpen()
           }}
-          aria-label={`Open ${projectKey}-${issue.issueNumber}: ${issue.title}`}
-          className="focus-visible:ring-ring absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:outline-none"
+          aria-label={`Open ${resolvedKey}-${issue.issueNumber}: ${issue.title}`}
+          className="focus-visible:ring-primary absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:outline-none"
         />
       ) : null}
 
-      {/* Top Row: Drag Handle + Type + Issue Key + Quick Move Menu */}
+      {/* Top row: grip, type icon, key, project badge, quick-move menu */}
       <div className="pointer-events-none relative z-10 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          {canManage && !isOverlay && keyboardDragProps ? (
+          {canManage && !isOverlay && dragHandleProps ? (
             <button
               type="button"
-              {...keyboardDragProps}
+              {...dragHandleProps}
               onClick={(e) => e.stopPropagation()}
-              aria-label={`Reorder or move ${projectKey}-${issue.issueNumber}`}
-              className="text-muted-foreground/60 hover:text-foreground pointer-events-auto -ml-1 flex size-5 shrink-0 cursor-grab items-center justify-center rounded active:cursor-grabbing"
+              aria-label={`Drag ${resolvedKey}-${issue.issueNumber}`}
+              className="text-muted-foreground/50 hover:text-foreground pointer-events-auto -ml-1 flex size-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing"
             >
               <GripVertical className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
+
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="pointer-events-auto flex shrink-0 items-center">
@@ -129,13 +144,24 @@ export function KanbanCardSurface({
             </TooltipTrigger>
             <TooltipContent>{typeMeta.label}</TooltipContent>
           </Tooltip>
-          <span className="text-muted-foreground font-mono text-[11px] font-medium">
-            {projectKey}-{issue.issueNumber}
+
+          <span className="text-muted-foreground font-mono text-[11px] font-semibold">
+            {resolvedKey}-{issue.issueNumber}
           </span>
+
+          {showProjectBadge && issue.projectName ? (
+            <Badge
+              variant="neutral"
+              className="max-w-24 truncate px-1.5 py-0 text-[10px]"
+            >
+              {issue.projectName}
+            </Badge>
+          ) : null}
+
           {isPending ? (
             <Loader2
               className="text-primary size-3 animate-spin"
-              aria-label="Updating status"
+              aria-label="Saving status"
             />
           ) : null}
         </div>
@@ -148,8 +174,8 @@ export function KanbanCardSurface({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground hover:text-foreground size-6 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                  aria-label={`Actions for ${projectKey}-${issue.issueNumber}`}
+                  className="text-muted-foreground hover:text-foreground size-6 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  aria-label={`Actions for ${resolvedKey}-${issue.issueNumber}`}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -188,16 +214,14 @@ export function KanbanCardSurface({
         ) : null}
       </div>
 
-      {/* Title */}
-      <p className="text-foreground pointer-events-none relative z-10 mt-2 line-clamp-2 text-sm leading-snug font-medium">
+      {/* Issue Title */}
+      <p className="text-foreground pointer-events-none relative z-10 mt-2.5 line-clamp-2 text-[13.5px] leading-snug font-medium">
         {issue.title}
       </p>
 
-      {/* Bottom Row: Priority + Assignee */}
-      <div className="pointer-events-none relative z-10 mt-3 flex items-center justify-between gap-2">
-        {isOverlay ? (
-          <IssuePriorityBadge priority={issue.priority} />
-        ) : (
+      {/* Footer: Priority pill + Updated time + Assignee */}
+      <div className="pointer-events-none relative z-10 mt-3.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
@@ -207,7 +231,12 @@ export function KanbanCardSurface({
             <PriorityIcon className="size-3" aria-hidden="true" />
             {priorityMeta.label}
           </span>
-        )}
+          <span className="text-muted-foreground/80 hidden truncate text-[10.5px] tabular-nums xl:inline">
+            {formatDistanceToNow(new Date(issue.updatedAt), {
+              addSuffix: false,
+            })}
+          </span>
+        </div>
 
         {assigneeName ? (
           <Tooltip>
@@ -216,7 +245,7 @@ export function KanbanCardSurface({
                 <UserAvatar
                   name={assigneeName}
                   size="xs"
-                  className="size-6 text-[10px]"
+                  className="ring-surface size-6 text-[10px] ring-2"
                 />
               </span>
             </TooltipTrigger>
@@ -225,7 +254,7 @@ export function KanbanCardSurface({
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="bg-muted text-muted-foreground pointer-events-auto flex size-6 items-center justify-center rounded-full">
+              <span className="bg-surface-subtle border-border text-muted-foreground pointer-events-auto flex size-6 items-center justify-center rounded-full border">
                 <UserX className="size-3" aria-hidden="true" />
               </span>
             </TooltipTrigger>
@@ -240,53 +269,63 @@ export function KanbanCardSurface({
 export function KanbanCard({
   issue,
   projectKey,
-  members,
+  members = [],
+  showProjectBadge = false,
   canManage,
   isPending = false,
   onSelect,
   onMoveStatus,
 }: KanbanCardProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({
-      id: issue.id,
-      data: { issue },
-      disabled: !canManage || isPending,
-    })
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: issue.id,
+    data: {
+      type: 'issue',
+      issue,
+      status: issue.status,
+    },
+    disabled: !canManage || isPending,
+  })
 
-  const assigneeName = issue.assigneeId
-    ? (members.find((m) => m.userId === issue.assigneeId)?.name ?? null)
-    : null
+  const assigneeName =
+    issue.assigneeName ??
+    (issue.assigneeId
+      ? (members.find((m) => m.userId === issue.assigneeId)?.name ?? null)
+      : null)
 
-  const style = transform
-    ? { transform: CSS.Translate.toString(transform) }
-    : undefined
+  const style: React.CSSProperties = {
+    transform: CSS.Translate.toString(transform),
+    transition:
+      transition ?? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+  }
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      onPointerDown={
-        canManage && !isPending
-          ? (listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement>)
-          : undefined
-      }
+      {...(canManage && !isPending ? attributes : {})}
+      {...(canManage && !isPending ? listeners : {})}
       className="touch-manipulation"
     >
       <KanbanCardSurface
         issue={issue}
         projectKey={projectKey}
         assigneeName={assigneeName}
+        showProjectBadge={showProjectBadge}
         canManage={canManage}
         isPending={isPending}
         isDragging={isDragging}
         onSelect={onSelect}
         onMoveStatus={onMoveStatus}
-        keyboardDragProps={
+        dragHandleProps={
           canManage && !isPending
-            ? {
-                ...attributes,
-                onKeyDown: listeners?.onKeyDown,
-              }
+            ? { ...attributes, ...listeners }
             : undefined
         }
       />

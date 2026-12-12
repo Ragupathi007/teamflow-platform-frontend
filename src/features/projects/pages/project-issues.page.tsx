@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, RotateCcw } from 'lucide-react'
+import { ArrowLeft, KanbanSquare, Plus, RotateCcw } from 'lucide-react'
 import { EmptyState } from '@/components/common/empty-state'
 import { PageContainer } from '@/components/common/page-container'
 import { PageHeader } from '@/components/common/page-header'
@@ -12,15 +12,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { useWorkspaces } from '@/features/workspaces/workspaces.hooks'
 import { toApiError } from '@/lib/api-error'
-import { ISSUE_STATUSES } from '../issues.constants'
 import { IssueCreateDialog } from '../components/issues/issue-create-dialog'
 import { IssueDetailDialog } from '../components/issues/issue-detail-dialog'
-import {
-  IssuesFilterBar,
-  type IssuesViewMode,
-} from '../components/issues/issues-filter-bar'
-import { IssuesTable } from '../components/issues/issues-table'
+import { IssuesFilterBar } from '../components/issues/issues-filter-bar'
 import { KanbanBoard } from '../components/issues/kanban-board'
+import type { BoardIssue } from '../components/issues/kanban-card'
+import { ISSUE_STATUSES } from '../issues.constants'
 import { useProjectIssues } from '../issues.hooks'
 import type { IssueFilters, IssueStatus } from '../issues.types'
 import { useProjectMembers } from '../project-members.hooks'
@@ -33,7 +30,7 @@ const DEFAULT_FILTERS: IssueFilters = {
   assigneeId: 'all',
   reporterId: 'all',
   search: '',
-  sortBy: 'createdAt',
+  sortBy: 'updatedAt',
   sortOrder: 'desc',
 }
 
@@ -43,12 +40,15 @@ function KanbanSkeleton() {
       {ISSUE_STATUSES.map((status) => (
         <div
           key={status}
-          className="bg-surface-subtle flex h-full w-[292px] shrink-0 flex-col rounded-lg border p-3 sm:w-[304px]"
+          className="bg-surface-subtle/90 border-border flex h-full min-w-[272px] flex-1 flex-col rounded-lg border p-3.5"
         >
-          <Skeleton className="h-5 w-28" />
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-5 w-7 rounded-full" />
+          </div>
           <div className="mt-4 space-y-2.5">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-28 w-full rounded-md" />
+            <Skeleton className="h-24 w-full rounded-md" />
           </div>
         </div>
       ))}
@@ -66,29 +66,25 @@ export function ProjectIssuesPage() {
   const workspacesQuery = useWorkspaces()
   const { data: currentUser } = useCurrentUser()
 
-  const [viewMode, setViewMode] = useState<IssuesViewMode>('board')
   const [filters, setFilters] = useState<IssueFilters>(DEFAULT_FILTERS)
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const pageSize = 50
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput)
-      setPage(0)
-    }, 200)
+    }, 220)
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  const handleFiltersChange = (next: IssueFilters) => {
-    setFilters(next)
-    setPage(0)
-  }
-
   const queryFilters = useMemo(
-    () => ({ ...filters, search: debouncedSearch, limit: pageSize, offset: page * pageSize }),
-    [filters, debouncedSearch, page],
+    () => ({
+      ...filters,
+      search: debouncedSearch || undefined,
+      limit: 100,
+      offset: 0,
+    }),
+    [filters, debouncedSearch],
   )
   const issuesQuery = useProjectIssues(projectId, queryFilters)
 
@@ -121,13 +117,27 @@ export function ProjectIssuesPage() {
     setFilters(DEFAULT_FILTERS)
     setSearchInput('')
     setDebouncedSearch('')
-    setPage(0)
   }
 
   const openCreateWithStatus = (status: IssueStatus = 'todo') => {
     setCreateDefaultStatus(status)
     setCreateOpen(true)
   }
+
+  const issues = useMemo(() => issuesQuery.data ?? [], [issuesQuery.data])
+
+  const statusStats = useMemo(() => {
+    let inProgress = 0
+    let done = 0
+    for (const item of issues) {
+      if (item.status === 'in_progress' || item.status === 'in_review') {
+        inProgress += 1
+      } else if (item.status === 'done') {
+        done += 1
+      }
+    }
+    return { total: issues.length, inProgress, done }
+  }, [issues])
 
   if (!workspaceId || !projectId) {
     return (
@@ -160,7 +170,6 @@ export function ProjectIssuesPage() {
     )
   }
 
-  const issues = issuesQuery.data ?? []
   const visibleStatuses =
     filters.status && filters.status !== 'all'
       ? [filters.status]
@@ -173,24 +182,34 @@ export function ProjectIssuesPage() {
     (filters.priority && filters.priority !== 'all') ||
     (filters.assigneeId && filters.assigneeId !== 'all') ||
     (filters.reporterId && filters.reporterId !== 'all') ||
-    (filters.sortBy && filters.sortBy !== 'createdAt') ||
+    (filters.sortBy && filters.sortBy !== 'updatedAt') ||
     (filters.sortOrder && filters.sortOrder !== 'desc')
 
   return (
-    <div
-      className={
-        viewMode === 'board'
-          ? 'flex h-full flex-col overflow-hidden px-4 py-5 sm:px-6'
-          : 'mx-auto w-full max-w-7xl px-4 py-5 sm:px-6'
-      }
-    >
+    <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col overflow-hidden px-4 py-5 sm:px-6 lg:px-8">
       <PageHeader
-        title="Issues"
-        description={`Track and update issues for ${project.name}`}
+        eyebrow="Project board"
+        title={project.name}
+        description="Drag cards across columns to update workflow status in real time."
         badge={
           <Badge variant="outline" className="font-mono text-xs">
             {project.key}
           </Badge>
+        }
+        meta={
+          !issuesQuery.isLoading && !issuesQuery.isError ? (
+            <>
+              <Badge variant="neutral" className="tabular-nums">
+                {statusStats.total} total
+              </Badge>
+              <Badge variant="warning" className="tabular-nums">
+                {statusStats.inProgress} active
+              </Badge>
+              <Badge variant="success" className="tabular-nums">
+                {statusStats.done} done
+              </Badge>
+            </>
+          ) : undefined
         }
         actions={
           <>
@@ -212,99 +231,47 @@ export function ProjectIssuesPage() {
       />
 
       <IssuesFilterBar
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
         searchInput={searchInput}
         onSearchChange={setSearchInput}
         filters={filters}
-        onFiltersChange={handleFiltersChange}
+        onFiltersChange={setFilters}
         onResetFilters={resetFilters}
         members={members}
       />
 
-      {viewMode === 'board' ? (
-        <div className="min-h-0 flex-1">
-          {issuesQuery.isLoading ? (
-            <KanbanSkeleton />
-          ) : issuesQuery.isError ? (
-            <ErrorState
-              message={toApiError(issuesQuery.error).message}
-              onRetry={() => void issuesQuery.refetch()}
-            />
-          ) : issues.length === 0 && hasAnyFilter ? (
-            <EmptyState
-              title="No matching issues"
-              description="No issues matched your active search or filter criteria."
-              action={
-                <Button variant="outline" size="sm" onClick={resetFilters}>
-                  <RotateCcw />
-                  Reset filters
-                </Button>
-              }
-            />
-          ) : (
-            <KanbanBoard
-              projectId={projectId}
-              projectKey={project.key}
-              issues={issues}
-              members={members}
-              visibleStatuses={visibleStatuses}
-              canManage={canManage}
-              onSelectIssue={setSelectedIssueId}
-              onCreateInStatus={openCreateWithStatus}
-            />
-          )}
-        </div>
-      ) : (
-        <div>
-          {issuesQuery.isLoading ? (
-            <LoadingState label="Loading issues..." />
-          ) : issuesQuery.isError ? (
-            <ErrorState
-              message={toApiError(issuesQuery.error).message}
-              onRetry={() => void issuesQuery.refetch()}
-            />
-          ) : issues.length === 0 ? (
-            <EmptyState
-              title="No issues found"
-              description={
-                hasAnyFilter
-                  ? 'Adjust or reset your filters to view matching issues.'
-                  : 'Create your first issue to start tracking work.'
-              }
-              action={
-                hasAnyFilter ? (
-                  <Button variant="outline" size="sm" onClick={resetFilters}>
-                    <RotateCcw />
-                    Reset filters
-                  </Button>
-                ) : canManage ? (
-                  <Button size="sm" onClick={() => openCreateWithStatus('todo')}>
-                    <Plus />
-                    Create issue
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <>
-              <IssuesTable
-                issues={issues}
-                projectKey={project.key}
-                members={members}
-                onSelectIssue={setSelectedIssueId}
-              />
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <p className="text-muted-foreground text-sm">Page {page + 1}</p>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0 || issuesQuery.isFetching}>Previous</Button>
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)} disabled={issues.length < pageSize || issuesQuery.isFetching}>Next</Button>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      <div className="min-h-0 flex-1">
+        {issuesQuery.isLoading ? (
+          <KanbanSkeleton />
+        ) : issuesQuery.isError ? (
+          <ErrorState
+            message={toApiError(issuesQuery.error).message}
+            onRetry={() => void issuesQuery.refetch()}
+          />
+        ) : issues.length === 0 && hasAnyFilter ? (
+          <EmptyState
+            icon={KanbanSquare}
+            title="No matching issues"
+            description="No issues matched your active search or filter criteria."
+            action={
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                <RotateCcw />
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <KanbanBoard
+            projectId={projectId}
+            projectKey={project.key}
+            issues={issues}
+            members={members}
+            visibleStatuses={visibleStatuses}
+            canManage={canManage}
+            onSelectIssue={(issue: BoardIssue) => setSelectedIssueId(issue.id)}
+            onCreateInStatus={openCreateWithStatus}
+          />
+        )}
+      </div>
 
       <IssueCreateDialog
         open={createOpen}
@@ -322,6 +289,7 @@ export function ProjectIssuesPage() {
         issueId={selectedIssueId}
         projectId={projectId}
         projectKey={project.key}
+        projectName={project.name}
         members={members}
         canManage={canManage}
         canDelete={canDelete}
