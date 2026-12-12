@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   Loader2,
   MessageSquare,
   Pencil,
+  RotateCcw,
   Save,
+  Search,
   Send,
   Trash2,
   X,
@@ -13,6 +15,8 @@ import { EmptyState } from '@/components/common/empty-state'
 import { UserAvatar } from '@/components/common/user-avatar'
 import { ErrorState } from '@/components/feedback/error-state'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
@@ -33,7 +37,12 @@ interface IssueCommentsProps {
 }
 
 export function IssueComments({ issue, canComment }: IssueCommentsProps) {
-  const commentsQuery = useIssueComments(issue.id)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+  useEffect(() => { const t = window.setTimeout(() => setDebouncedSearch(search), 250); return () => window.clearTimeout(t) }, [search])
+  const params = useMemo(() => ({ search: debouncedSearch || undefined, sortBy: 'createdAt' as const, sortOrder, limit: 100, offset: 0 }), [debouncedSearch, sortOrder])
+  const commentsQuery = useIssueComments(issue.id, params)
   const createMutation = useCreateIssueComment(issue.id)
   const updateMutation = useUpdateIssueComment(issue.id)
   const deleteMutation = useDeleteIssueComment(issue.id)
@@ -100,7 +109,7 @@ export function IssueComments({ issue, canComment }: IssueCommentsProps) {
 
   return (
     <section aria-label="Comments" className="space-y-4">
-      <div className="flex items-center justify-between border-t pt-4">
+      <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquare className="text-muted-foreground size-4" />
           Comments
@@ -108,6 +117,20 @@ export function IssueComments({ issue, canComment }: IssueCommentsProps) {
             ({comments.length})
           </span>
         </h3>
+        <div className="flex items-center gap-2">
+          <div className="relative w-full sm:w-44">
+            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" aria-hidden="true" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search comments..." className="h-8 pl-8 text-xs" />
+          </div>
+          <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as 'asc' | 'desc')}>
+            <SelectTrigger className="h-8 w-[110px] text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="asc">Oldest</SelectItem>
+              <SelectItem value="desc">Newest</SelectItem>
+            </SelectContent>
+          </Select>
+          {(search || sortOrder !== 'asc') ? <Button variant="ghost" size="icon-sm" onClick={() => { setSearch(''); setSortOrder('asc') }} aria-label="Reset comments filters"><RotateCcw className="size-3.5" /></Button> : null}
+        </div>
       </div>
 
       {commentsQuery.isLoading ? (
@@ -130,12 +153,8 @@ export function IssueComments({ issue, canComment }: IssueCommentsProps) {
       ) : comments.length === 0 ? (
         <EmptyState
           icon={MessageSquare}
-          title="No comments yet"
-          description={
-            canComment
-              ? 'Start the discussion by posting a comment below.'
-              : 'No comments have been posted on this issue.'
-          }
+          title={debouncedSearch ? 'No matching comments' : 'No comments yet'}
+          description={debouncedSearch ? 'Try a different search term.' : (canComment ? 'Start the discussion by posting a comment below.' : 'No comments have been posted on this issue.')}
           className="py-8"
         />
       ) : (
