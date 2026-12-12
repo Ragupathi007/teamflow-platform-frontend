@@ -3,12 +3,14 @@ import type { ApiMessageResponse, ApiSuccessResponse } from '@/types/api'
 import type { CreateIssueRequest, Issue, IssueFilters, UpdateIssueRequest } from './issues.types'
 
 function cleanFilters(filters: IssueFilters) {
-  const params: Record<string, string> = {}
+  const params: Record<string, string | number> = {}
   if (filters.status && filters.status !== 'all') params.status = filters.status
   if (filters.type && filters.type !== 'all') params.type = filters.type
   if (filters.priority && filters.priority !== 'all') params.priority = filters.priority
   if (filters.assigneeId && filters.assigneeId !== 'all') params.assigneeId = filters.assigneeId
   if (filters.search?.trim()) params.search = filters.search.trim()
+  if (typeof filters.limit === 'number') params.limit = filters.limit
+  if (typeof filters.offset === 'number') params.offset = filters.offset
   return params
 }
 

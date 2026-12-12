@@ -10,9 +10,12 @@ import type {
   WorkspaceWithRole,
 } from './workspaces.types'
 
-export async function getWorkspacesRequest(): Promise<WorkspaceWithRole[]> {
+export async function getWorkspacesRequest(
+  params: { limit?: number; offset?: number } = {},
+): Promise<WorkspaceWithRole[]> {
   const { data } = await api.get<ApiSuccessResponse<WorkspaceWithRole[]>>(
     '/workspaces',
+    { params },
   )
 
   return data.data

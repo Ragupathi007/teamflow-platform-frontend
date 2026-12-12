@@ -41,4 +41,6 @@ export interface IssueFilters {
   priority?: IssuePriority | 'all'
   assigneeId?: string | 'all'
   search?: string
+  limit?: number
+  offset?: number
 }

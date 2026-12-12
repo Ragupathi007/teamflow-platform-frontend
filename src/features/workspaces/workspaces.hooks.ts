@@ -13,10 +13,10 @@ import type {
   UpdateWorkspaceRequest,
 } from './workspaces.types'
 
-export function useWorkspaces() {
+export function useWorkspaces(params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
   return useQuery({
-    queryKey: queryKeys.workspaces,
-    queryFn: getWorkspacesRequest,
+    queryKey: [...queryKeys.workspaces, params],
+    queryFn: () => getWorkspacesRequest(params),
     staleTime: 60_000,
   })
 }

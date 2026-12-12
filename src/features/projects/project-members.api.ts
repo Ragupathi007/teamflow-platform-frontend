@@ -8,9 +8,11 @@ import type {
 
 export async function getProjectMembersRequest(
   projectId: string,
+  params: { limit?: number; offset?: number } = {},
 ): Promise<ProjectMember[]> {
   const { data } = await api.get<ApiSuccessResponse<ProjectMember[]>>(
     `/projects/${projectId}/members`,
+    { params },
   )
   return data.data
 }

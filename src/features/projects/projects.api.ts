@@ -8,9 +8,11 @@ import type {
 
 export async function getWorkspaceProjectsRequest(
   workspaceId: string,
+  params: { limit?: number; offset?: number } = {},
 ): Promise<Project[]> {
   const { data } = await api.get<ApiSuccessResponse<Project[]>>(
     `/workspaces/${workspaceId}/projects`,
+    { params },
   )
 
   return data.data

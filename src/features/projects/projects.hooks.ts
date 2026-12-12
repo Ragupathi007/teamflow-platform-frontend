@@ -10,14 +10,14 @@ import {
 } from './projects.api'
 import type { CreateProjectRequest, UpdateProjectRequest } from './projects.types'
 
-export function useWorkspaceProjects(workspaceId: string | undefined) {
+export function useWorkspaceProjects(workspaceId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
   return useQuery({
-    queryKey: queryKeys.projects(workspaceId ?? ''),
+    queryKey: [...queryKeys.projects(workspaceId ?? ''), params],
     queryFn: () => {
       if (!workspaceId) {
         throw new Error('Workspace ID is required')
       }
-      return getWorkspaceProjectsRequest(workspaceId)
+      return getWorkspaceProjectsRequest(workspaceId, params)
     },
     enabled: Boolean(workspaceId),
     staleTime: 60_000,

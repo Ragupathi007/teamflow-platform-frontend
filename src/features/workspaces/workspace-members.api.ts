@@ -11,9 +11,11 @@ import type {
 
 export async function getWorkspaceMembersRequest(
   workspaceId: string,
+  params: { limit?: number; offset?: number } = {},
 ): Promise<WorkspaceMember[]> {
   const { data } = await api.get<ApiSuccessResponse<WorkspaceMember[]>>(
     `/workspaces/${workspaceId}/members`,
+    { params },
   )
 
   return data.data

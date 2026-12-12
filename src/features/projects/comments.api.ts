@@ -4,9 +4,11 @@ import type { Comment, CreateCommentRequest, UpdateCommentRequest } from './comm
 
 export async function getIssueCommentsRequest(
   issueId: string,
+  params: { limit?: number; offset?: number } = {},
 ): Promise<Comment[]> {
   const { data } = await api.get<ApiSuccessResponse<Comment[]>>(
     `/issues/${issueId}/comments`,
+    { params },
   )
 
   return data.data

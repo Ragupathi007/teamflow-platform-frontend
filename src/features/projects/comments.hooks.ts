@@ -10,15 +10,15 @@ import {
 } from './comments.api'
 import type { CreateCommentRequest, UpdateCommentRequest } from './comments.types'
 
-export function useIssueComments(issueId: string | undefined) {
+export function useIssueComments(issueId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
   return useQuery({
-    queryKey: queryKeys.issueComments(issueId ?? ''),
+    queryKey: [...queryKeys.issueComments(issueId ?? ''), params],
     queryFn: () => {
       if (!issueId) {
         throw new Error('Issue ID is required')
       }
 
-      return getIssueCommentsRequest(issueId)
+      return getIssueCommentsRequest(issueId, params)
     },
     enabled: Boolean(issueId),
     retry: false,

@@ -67,6 +67,8 @@ export function ProjectIssuesPage() {
   const [filters, setFilters] = useState<IssueFilters>(DEFAULT_FILTERS)
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const pageSize = 50
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -75,9 +77,13 @@ export function ProjectIssuesPage() {
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
+  useEffect(() => {
+    setPage(0)
+  }, [filters.status, filters.type, filters.priority, filters.assigneeId, debouncedSearch])
+
   const queryFilters = useMemo(
-    () => ({ ...filters, search: debouncedSearch }),
-    [filters, debouncedSearch],
+    () => ({ ...filters, search: debouncedSearch, limit: pageSize, offset: page * pageSize }),
+    [filters, debouncedSearch, page],
   )
   const issuesQuery = useProjectIssues(projectId, queryFilters)
 
@@ -110,6 +116,7 @@ export function ProjectIssuesPage() {
     setFilters(DEFAULT_FILTERS)
     setSearchInput('')
     setDebouncedSearch('')
+    setPage(0)
   }
 
   const openCreateWithStatus = (status: IssueStatus = 'todo') => {
@@ -272,12 +279,21 @@ export function ProjectIssuesPage() {
               }
             />
           ) : (
-            <IssuesTable
-              issues={issues}
-              projectKey={project.key}
-              members={members}
-              onSelectIssue={setSelectedIssueId}
-            />
+            <>
+              <IssuesTable
+                issues={issues}
+                projectKey={project.key}
+                members={members}
+                onSelectIssue={setSelectedIssueId}
+              />
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="text-muted-foreground text-sm">Page {page + 1}</p>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0 || issuesQuery.isFetching}>Previous</Button>
+                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)} disabled={issues.length < pageSize || issuesQuery.isFetching}>Next</Button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}

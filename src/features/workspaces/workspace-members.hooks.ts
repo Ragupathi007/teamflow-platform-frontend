@@ -13,15 +13,15 @@ import type {
   UpdateWorkspaceMemberRequest,
 } from './workspace-members.types'
 
-export function useWorkspaceMembers(workspaceId: string | undefined) {
+export function useWorkspaceMembers(workspaceId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
   return useQuery({
-    queryKey: queryKeys.workspaceMembers(workspaceId ?? ''),
+    queryKey: [...queryKeys.workspaceMembers(workspaceId ?? ''), params],
     queryFn: () => {
       if (!workspaceId) {
         throw new Error('Workspace ID is required')
       }
 
-      return getWorkspaceMembersRequest(workspaceId)
+      return getWorkspaceMembersRequest(workspaceId, params)
     },
     enabled: Boolean(workspaceId),
     retry: false,

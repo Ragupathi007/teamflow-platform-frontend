@@ -12,12 +12,12 @@ import type {
   UpdateProjectMemberRequest,
 } from './project-members.types'
 
-export function useProjectMembers(projectId: string | undefined) {
+export function useProjectMembers(projectId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
   return useQuery({
-    queryKey: queryKeys.projectMembers(projectId ?? ''),
+    queryKey: [...queryKeys.projectMembers(projectId ?? ''), params],
     queryFn: () => {
       if (!projectId) throw new Error('Project ID is required')
-      return getProjectMembersRequest(projectId)
+      return getProjectMembersRequest(projectId, params)
     },
     enabled: Boolean(projectId),
     retry: false,
