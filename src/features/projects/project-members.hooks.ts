@@ -12,7 +12,16 @@ import type {
   UpdateProjectMemberRequest,
 } from './project-members.types'
 
-export function useProjectMembers(projectId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
+export type ProjectMemberListParams = {
+  search?: string
+  role?: 'lead' | 'admin' | 'member' | 'viewer'
+  sortBy?: 'joinedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export function useProjectMembers(projectId: string | undefined, params: ProjectMemberListParams = { limit: 100, offset: 0 }) {
   return useQuery({
     queryKey: [...queryKeys.projectMembers(projectId ?? ''), params],
     queryFn: () => {

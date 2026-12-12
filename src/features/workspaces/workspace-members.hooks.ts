@@ -13,7 +13,16 @@ import type {
   UpdateWorkspaceMemberRequest,
 } from './workspace-members.types'
 
-export function useWorkspaceMembers(workspaceId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
+export type WorkspaceMemberListParams = {
+  search?: string
+  role?: 'owner' | 'admin' | 'member'
+  sortBy?: 'joinedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export function useWorkspaceMembers(workspaceId: string | undefined, params: WorkspaceMemberListParams = { limit: 100, offset: 0 }) {
   return useQuery({
     queryKey: [...queryKeys.workspaceMembers(workspaceId ?? ''), params],
     queryFn: () => {

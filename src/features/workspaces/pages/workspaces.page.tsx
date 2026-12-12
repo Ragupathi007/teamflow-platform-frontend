@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Plus, Search } from 'lucide-react'
+import { Building2, Plus, RotateCcw, Search } from 'lucide-react'
 import { EmptyState } from '@/components/common/empty-state'
 import { PageContainer } from '@/components/common/page-container'
 import { PageHeader } from '@/components/common/page-header'
 import { ErrorState } from '@/components/feedback/error-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toApiError } from '@/lib/api-error'
 import { WorkspaceCard } from '../components/workspace-card'
@@ -40,29 +41,35 @@ function WorkspaceGridSkeleton() {
 }
 
 export function WorkspacesPage() {
-  const workspacesQuery = useWorkspaces()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [sortBy, setSortBy] = useState<'createdAt' | 'updatedAt'>('createdAt')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [createOpen, setCreateOpen] = useState(false)
   const [editingWorkspace, setEditingWorkspace] =
     useState<WorkspaceWithRole | null>(null)
   const [deletingWorkspace, setDeletingWorkspace] =
     useState<WorkspaceWithRole | null>(null)
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search), 250)
+    return () => window.clearTimeout(t)
+  }, [search])
+
+  const params = useMemo(() => ({
+    search: debouncedSearch || undefined,
+    sortBy,
+    sortOrder,
+    limit: 100,
+    offset: 0,
+  }), [debouncedSearch, sortBy, sortOrder])
+  const workspacesQuery = useWorkspaces(params)
+
   const workspaces = useMemo(
     () => workspacesQuery.data ?? [],
     [workspacesQuery.data],
   )
-
-  const filteredWorkspaces = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return workspaces
-    return workspaces.filter(
-      (ws) =>
-        ws.name.toLowerCase().includes(query) ||
-        ws.slug.toLowerCase().includes(query),
-    )
-  }, [workspaces, search])
 
   return (
     <PageContainer>
@@ -78,29 +85,31 @@ export function WorkspacesPage() {
         }
       />
 
-      {!workspacesQuery.isLoading &&
-      !workspacesQuery.isError &&
-      workspaces.length > 0 ? (
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-xs">
-            <Search
-              className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter workspaces..."
-              className="pl-9"
-              aria-label="Filter workspaces"
-            />
-          </div>
-          <p className="text-muted-foreground text-xs tabular-nums">
-            Showing {filteredWorkspaces.length} of {workspaces.length}{' '}
-            {workspaces.length === 1 ? 'workspace' : 'workspaces'}
-          </p>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search workspaces..." className="pl-9" aria-label="Search workspaces" />
         </div>
-      ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as 'createdAt' | 'updatedAt')}>
+            <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Sort by" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="createdAt">Created date</SelectItem>
+              <SelectItem value="updatedAt">Updated date</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as 'asc' | 'desc')}>
+            <SelectTrigger className="h-9 w-[130px]"><SelectValue placeholder="Order" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">Descending</SelectItem>
+              <SelectItem value="asc">Ascending</SelectItem>
+            </SelectContent>
+          </Select>
+          {(search || sortBy !== 'createdAt' || sortOrder !== 'desc') ? (
+            <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setSortBy('createdAt'); setSortOrder('desc') }}><RotateCcw />Reset</Button>
+          ) : null}
+        </div>
+      </div>
 
       {workspacesQuery.isLoading ? (
         <WorkspaceGridSkeleton />
@@ -111,30 +120,23 @@ export function WorkspacesPage() {
         />
       ) : workspaces.length === 0 ? (
         <EmptyState
-          icon={Building2}
-          title="No workspaces yet"
-          description="Create your first workspace to start organizing projects and inviting your team."
+          icon={debouncedSearch ? Search : Building2}
+          title={debouncedSearch ? 'No matching workspaces' : 'No workspaces yet'}
+          description={debouncedSearch ? 'Try a different name or slug.' : 'Create your first workspace to start organizing projects and inviting your team.'}
           action={
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus />
-              Create workspace
-            </Button>
-          }
-        />
-      ) : filteredWorkspaces.length === 0 ? (
-        <EmptyState
-          icon={Search}
-          title="No matching workspaces"
-          description="Try a different name or slug filter."
-          action={
-            <Button variant="outline" size="sm" onClick={() => setSearch('')}>
-              Clear filter
-            </Button>
+            debouncedSearch ? (
+              <Button variant="outline" size="sm" onClick={() => setSearch('')}>Clear search</Button>
+            ) : (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus />
+                Create workspace
+              </Button>
+            )
           }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredWorkspaces.map((workspace) => (
+          {workspaces.map((workspace) => (
             <WorkspaceCard
               key={workspace.id}
               workspace={workspace}

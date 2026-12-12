@@ -10,7 +10,15 @@ import {
 } from './comments.api'
 import type { CreateCommentRequest, UpdateCommentRequest } from './comments.types'
 
-export function useIssueComments(issueId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
+export type CommentListParams = {
+  search?: string
+  sortBy?: 'createdAt' | 'updatedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export function useIssueComments(issueId: string | undefined, params: CommentListParams = { limit: 100, offset: 0, sortBy: 'createdAt', sortOrder: 'asc' }) {
   return useQuery({
     queryKey: [...queryKeys.issueComments(issueId ?? ''), params],
     queryFn: () => {

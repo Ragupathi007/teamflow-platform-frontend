@@ -9,13 +9,29 @@ import type {
   WorkspaceMember,
 } from './workspace-members.types'
 
+export type WorkspaceMemberListParams = {
+  search?: string
+  role?: 'owner' | 'admin' | 'member'
+  sortBy?: 'joinedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
 export async function getWorkspaceMembersRequest(
   workspaceId: string,
-  params: { limit?: number; offset?: number } = {},
+  params: WorkspaceMemberListParams = {},
 ): Promise<WorkspaceMember[]> {
+  const clean: Record<string, string | number> = {}
+  if (params.search?.trim()) clean.search = params.search.trim()
+  if (params.role) clean.role = params.role
+  if (params.sortBy) clean.sortBy = params.sortBy
+  if (params.sortOrder) clean.sortOrder = params.sortOrder
+  if (typeof params.limit === 'number') clean.limit = params.limit
+  if (typeof params.offset === 'number') clean.offset = params.offset
   const { data } = await api.get<ApiSuccessResponse<WorkspaceMember[]>>(
     `/workspaces/${workspaceId}/members`,
-    { params },
+    { params: clean },
   )
 
   return data.data

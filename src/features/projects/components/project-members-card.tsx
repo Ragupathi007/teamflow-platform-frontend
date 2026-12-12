@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import {
   MoreHorizontal,
+  RotateCcw,
+  Search,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -27,6 +29,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -76,7 +80,26 @@ export function ProjectMembersCard({
   workspaceRole,
   currentUserId,
 }: Props) {
-  const membersQuery = useProjectMembers(projectId)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<'all' | ProjectMemberRole>('all')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search), 250)
+    return () => window.clearTimeout(t)
+  }, [search])
+
+  const params = useMemo(() => ({
+    search: debouncedSearch || undefined,
+    role: roleFilter === 'all' ? undefined : roleFilter,
+    sortBy: 'joinedAt' as const,
+    sortOrder,
+    limit: 100,
+    offset: 0,
+  }), [debouncedSearch, roleFilter, sortOrder])
+
+  const membersQuery = useProjectMembers(projectId, params)
   const updateMutation = useUpdateProjectMember(projectId)
   const [addOpen, setAddOpen] = useState(false)
   const [removingMember, setRemovingMember] = useState<ProjectMember | null>(
@@ -86,6 +109,7 @@ export function ProjectMembersCard({
   const isWorkspaceOwner = workspaceRole === 'owner'
   const isWorkspaceAdmin = workspaceRole === 'admin'
   const members = membersQuery.data ?? []
+  const hasFilters = Boolean(search) || roleFilter !== 'all' || sortOrder !== 'desc'
   const myProjectRole = members.find((m) => m.userId === currentUserId)?.role
   const canManage =
     isWorkspaceOwner ||
@@ -151,6 +175,30 @@ export function ProjectMembersCard({
       </CardHeader>
 
       <CardContent className="p-0">
+        <div className="flex flex-col gap-2 border-b p-4 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members..." className="pl-9" />
+          </div>
+          <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v as 'all' | ProjectMemberRole)}>
+            <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Role" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              <SelectItem value="lead">Lead</SelectItem>
+              <SelectItem value="admin">Admin</SelectItem>
+              <SelectItem value="member">Member</SelectItem>
+              <SelectItem value="viewer">Viewer</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as 'asc' | 'desc')}>
+            <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Order" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">Newest joined</SelectItem>
+              <SelectItem value="asc">Oldest joined</SelectItem>
+            </SelectContent>
+          </Select>
+          {hasFilters ? <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setRoleFilter('all'); setSortOrder('desc') }}><RotateCcw />Reset</Button> : null}
+        </div>
         {membersQuery.isLoading ? (
           <div className="space-y-3 p-4">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -173,9 +221,10 @@ export function ProjectMembersCard({
         ) : members.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              icon={UserRound}
-              title="No project members"
-              description="Members added to this project will appear here."
+              icon={hasFilters ? Search : UserRound}
+              title={hasFilters ? 'No matching members' : 'No project members'}
+              description={hasFilters ? 'Try a different search or role filter.' : 'Members added to this project will appear here.'}
+              action={hasFilters ? <Button variant="outline" size="sm" onClick={() => { setSearch(''); setRoleFilter('all'); setSortOrder('desc') }}>Clear filters</Button> : undefined}
             />
           </div>
         ) : (
