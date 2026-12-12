@@ -184,9 +184,9 @@ export function AppTopbar({
           <Search className="size-4" />
         </Button>
 
-        {/* Notifications Popover */}
-        <Popover>
-          <PopoverTrigger asChild>
+        {/* Notifications Bell */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
@@ -194,25 +194,23 @@ export function AppTopbar({
               aria-label="Notifications"
             >
               <Bell className="size-4" />
+              <NotificationBadge unreadCount={unreadCount} />
             </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-0">
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-80 p-0">
             <div className="flex items-center justify-between border-b px-4 py-3">
               <span className="text-sm font-semibold">Notifications</span>
               <span className="text-muted-foreground text-xs">Inbox</span>
             </div>
-            <div className="px-4 py-8 text-center">
-              <div className="bg-muted text-muted-foreground mx-auto mb-2.5 flex size-9 items-center justify-center rounded-full">
-                <Bell className="size-4" aria-hidden="true" />
-              </div>
-              <p className="text-sm font-medium">You&apos;re all caught up</p>
-              <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                Real-time notification streams are not configured on this
-                server yet.
-              </p>
-            </div>
-          </PopoverContent>
-        </Popover>
+            <NotificationDropdown />
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => dispatch(toggleSidebar())}>
+              <span className="flex items-center gap-2">
+                Mark all as read
+              </span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Theme Switcher */}
         <DropdownMenu>
