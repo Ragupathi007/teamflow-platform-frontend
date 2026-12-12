@@ -83,10 +83,11 @@ export function KanbanCardSurface({
     <div
       onClick={handleOpen}
       className={cn(
-        'bg-card group relative rounded-md border p-3 text-left transition-colors select-none',
-        !isOverlay && 'hover:border-foreground/25 cursor-pointer',
+        'bg-surface border-border group relative rounded-md border p-3.5 text-left shadow-[var(--shadow-card)] transition-all duration-150 select-none',
+        !isOverlay &&
+          'hover:border-primary/35 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] cursor-pointer',
         isDragging && 'opacity-40',
-        isOverlay && 'border-primary/50 shadow-lg ring-2 ring-primary/15',
+        isOverlay && 'border-primary/50 shadow-[var(--shadow-overlay)] ring-2 ring-primary/15',
         isPending && 'opacity-80',
       )}
     >
@@ -199,7 +200,7 @@ export function KanbanCardSurface({
         ) : (
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium',
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
               priorityMeta.className,
             )}
           >

@@ -1,24 +1,26 @@
 import { cva } from 'class-variance-authority'
 
 export const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
         default:
-          'border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90',
+          'border-primary/20 bg-primary/10 text-primary',
         secondary:
-          'border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
+          'border-secondary/20 bg-secondary/10 text-secondary',
+        neutral:
+          'border-border bg-surface-subtle text-muted-foreground',
         destructive:
-          'border-transparent bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90',
+          'border-destructive/20 bg-destructive/10 text-destructive',
         success:
-          'border-transparent bg-success text-success-foreground [a&]:hover:bg-success/90',
+          'border-success/20 bg-success/10 text-success',
         warning:
-          'border-transparent bg-warning text-warning-foreground [a&]:hover:bg-warning/90',
+          'border-warning/25 bg-warning/10 text-warning',
         info:
-          'border-transparent bg-info text-info-foreground [a&]:hover:bg-info/90',
+          'border-primary/20 bg-primary/10 text-primary',
         outline:
-          'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+          'border-border bg-surface text-foreground',
       },
     },
     defaultVariants: {

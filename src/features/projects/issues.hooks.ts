@@ -5,6 +5,7 @@ import { queryKeys } from '@/lib/query-keys'
 import {
   createIssueRequest,
   deleteIssueRequest,
+  getAllIssuesRequest,
   getIssueRequest,
   getProjectIssuesRequest,
   updateIssueRequest,
@@ -16,6 +17,14 @@ import type {
   IssueStatus,
   UpdateIssueRequest,
 } from './issues.types'
+
+export function useAllIssues(filters: IssueFilters = {}) {
+  return useQuery({
+    queryKey: queryKeys.allIssues(filters as Record<string, unknown>),
+    queryFn: () => getAllIssuesRequest(filters),
+    staleTime: 30_000,
+  })
+}
 
 export function useProjectIssues(
   projectId: string | undefined,
@@ -56,6 +65,9 @@ export function useCreateIssue(projectId: string) {
     onSuccess: (issue) => {
       queryClient.setQueryData(queryKeys.issue(issue.id), issue)
       void queryClient.invalidateQueries({ queryKey: ['issues', projectId] })
+      void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Issue created')
     },
   })
@@ -69,6 +81,9 @@ export function useUpdateIssue(projectId: string, issueId: string) {
     onSuccess: (issue) => {
       queryClient.setQueryData(queryKeys.issue(issue.id), issue)
       void queryClient.invalidateQueries({ queryKey: ['issues', projectId] })
+      void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Issue updated')
     },
   })
@@ -154,6 +169,9 @@ export function useUpdateIssueStatus(projectId: string) {
     },
     onSettled: (_data, _error, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['issues', projectId] })
+      void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.issue(variables.issueId),
       })
@@ -168,6 +186,9 @@ export function useDeleteIssue(projectId: string) {
     onSuccess: (_data, issueId) => {
       queryClient.removeQueries({ queryKey: queryKeys.issue(issueId) })
       void queryClient.invalidateQueries({ queryKey: ['issues', projectId] })
+      void queryClient.invalidateQueries({ queryKey: ['all-issues'] })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Issue deleted')
     },
   })

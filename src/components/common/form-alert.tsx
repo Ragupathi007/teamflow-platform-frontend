@@ -15,10 +15,13 @@ export function FormAlert({ message, className }: FormAlertProps) {
   return (
     <Alert
       variant="destructive"
-      className={cn('border-destructive/30 bg-destructive/5 py-2.5', className)}
+      className={cn(
+        'border-error/25 bg-error/8 text-error rounded-sm py-2.5',
+        className,
+      )}
     >
       <AlertCircle className="size-4" aria-hidden="true" />
-      <AlertDescription>{message}</AlertDescription>
+      <AlertDescription className="text-error">{message}</AlertDescription>
     </Alert>
   )
 }

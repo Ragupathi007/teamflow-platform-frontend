@@ -1,3 +1,5 @@
+import type { WorkspaceRole } from '@/features/workspaces/workspaces.types'
+
 export interface Project {
   id: string
   workspaceId: string
@@ -7,6 +9,12 @@ export interface Project {
   createdBy: string
   createdAt: string
   updatedAt: string
+  workspaceName?: string
+  workspaceSlug?: string
+  workspaceRole?: WorkspaceRole
+  totalIssues?: number
+  completedIssues?: number
+  memberCount?: number
 }
 
 export interface CreateProjectRequest {

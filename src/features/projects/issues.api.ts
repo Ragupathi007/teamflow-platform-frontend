@@ -1,9 +1,21 @@
 import { api } from '@/lib/axios'
 import type { ApiMessageResponse, ApiSuccessResponse } from '@/types/api'
-import type { CreateIssueRequest, Issue, IssueFilters, UpdateIssueRequest } from './issues.types'
+import type {
+  CreateIssueRequest,
+  GlobalIssue,
+  Issue,
+  IssueFilters,
+  UpdateIssueRequest,
+} from './issues.types'
 
 function cleanFilters(filters: IssueFilters) {
   const params: Record<string, string | number> = {}
+  if (filters.workspaceId && filters.workspaceId !== 'all') {
+    params.workspaceId = filters.workspaceId
+  }
+  if (filters.projectId && filters.projectId !== 'all') {
+    params.projectId = filters.projectId
+  }
   if (filters.status && filters.status !== 'all') params.status = filters.status
   if (filters.type && filters.type !== 'all') params.type = filters.type
   if (filters.priority && filters.priority !== 'all') params.priority = filters.priority
@@ -15,6 +27,15 @@ function cleanFilters(filters: IssueFilters) {
   if (typeof filters.limit === 'number') params.limit = filters.limit
   if (typeof filters.offset === 'number') params.offset = filters.offset
   return params
+}
+
+export async function getAllIssuesRequest(
+  filters: IssueFilters = {},
+): Promise<GlobalIssue[]> {
+  const { data } = await api.get<ApiSuccessResponse<GlobalIssue[]>>('/issues', {
+    params: cleanFilters(filters),
+  })
+  return data.data
 }
 
 export async function getProjectIssuesRequest(

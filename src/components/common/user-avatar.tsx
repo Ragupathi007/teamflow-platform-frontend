@@ -22,14 +22,14 @@ export function UserAvatar({
   shape = 'circle',
   className,
 }: UserAvatarProps) {
-  const radiusClass = shape === 'rounded' ? 'rounded-md' : 'rounded-full'
+  const radiusClass = shape === 'rounded' ? 'rounded-sm' : 'rounded-full'
 
   return (
     <Avatar className={cn(sizeMap[size], radiusClass, 'shrink-0', className)}>
       <AvatarFallback
         className={cn(
           radiusClass,
-          'bg-primary/10 text-primary font-medium',
+          'bg-primary/12 text-primary font-semibold tracking-tight',
           sizeMap[size],
         )}
       >

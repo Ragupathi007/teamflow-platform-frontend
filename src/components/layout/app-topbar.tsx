@@ -1,16 +1,13 @@
-// @ts-nocheck
 import { Fragment } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   Bell,
-  Check,
   LogOut,
   Menu,
-  Monitor,
-  Moon,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
-  Sun,
+  Settings,
   UserRound,
 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
@@ -33,19 +30,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
 import { useCurrentUser, useLogout } from '@/features/auth/auth.hooks'
+import { NotificationBellDropdown } from '@/features/notifications/notification-dropdown'
 import { useProject } from '@/features/projects/projects.hooks'
 import { useWorkspace } from '@/features/workspaces/workspaces.hooks'
-import { setTheme, toggleSidebar, type Theme } from '@/store/ui-slice'
+import { toggleSidebar } from '@/store/ui-slice'
 
 interface AppTopbarProps {
   onMobileMenuClick: () => void
   onOpenCommandPalette: () => void
+  hasNewNotificationPulse?: boolean
 }
 
 function TopbarBreadcrumbs() {
@@ -62,9 +56,19 @@ function TopbarBreadcrumbs() {
   const crumbs: { label: string; to?: string }[] = []
 
   if (pathname.startsWith('/dashboard')) {
-    crumbs.push({ label: 'For you' })
+    crumbs.push({ label: 'Dashboard' })
   } else if (pathname === '/workspaces') {
     crumbs.push({ label: 'Workspaces' })
+  } else if (pathname === '/projects') {
+    crumbs.push({ label: 'Projects' })
+  } else if (pathname === '/issues') {
+    crumbs.push({ label: 'Issues' })
+  } else if (pathname === '/notifications') {
+    crumbs.push({ label: 'Notifications' })
+  } else if (pathname === '/activity') {
+    crumbs.push({ label: 'Activity' })
+  } else if (pathname === '/members') {
+    crumbs.push({ label: 'Team & Members' })
   } else if (
     pathname.startsWith('/workspaces/') ||
     pathname.startsWith('/w/')
@@ -85,7 +89,10 @@ function TopbarBreadcrumbs() {
     if (pathname.endsWith('/issues')) {
       crumbs.push({ label: 'Issues' })
     }
-  } else if (pathname.startsWith('/profile')) {
+  } else if (
+    pathname.startsWith('/profile') ||
+    pathname.startsWith('/settings')
+  ) {
     crumbs.push({ label: 'Profile & Settings' })
   } else {
     crumbs.push({ label: 'TeamFlow' })
@@ -101,11 +108,14 @@ function TopbarBreadcrumbs() {
               {index > 0 ? <BreadcrumbSeparator /> : null}
               <BreadcrumbItem className="min-w-0">
                 {isLast || !crumb.to ? (
-                  <BreadcrumbPage className="truncate font-medium">
+                  <BreadcrumbPage className="text-foreground truncate font-semibold">
                     {crumb.label}
                   </BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink asChild className="truncate">
+                  <BreadcrumbLink
+                    asChild
+                    className="text-muted-foreground hover:text-foreground truncate transition-colors"
+                  >
                     <Link to={crumb.to}>{crumb.label}</Link>
                   </BreadcrumbLink>
                 )}
@@ -121,25 +131,20 @@ function TopbarBreadcrumbs() {
 export function AppTopbar({
   onMobileMenuClick,
   onOpenCommandPalette,
+  hasNewNotificationPulse = false,
 }: AppTopbarProps) {
   const dispatch = useAppDispatch()
-  const theme = useAppSelector((state) => state.ui.theme)
+  const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen)
   const { data: user } = useCurrentUser()
   const logoutMutation = useLogout()
 
-  const themeOptions: { value: Theme; label: string; icon: typeof Sun }[] = [
-    { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor },
-  ]
-
   return (
-    <header className="bg-background/95 supports-[backdrop-filter]:bg-background/90 flex h-13 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur sm:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="border-border bg-surface/92 supports-[backdrop-filter]:bg-surface/85 flex h-15 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Button
           variant="ghost"
           size="icon-sm"
-          className="md:hidden"
+          className="text-muted-foreground hover:text-foreground md:hidden"
           onClick={onMobileMenuClick}
           aria-label="Open navigation menu"
         >
@@ -149,27 +154,31 @@ export function AppTopbar({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="hidden md:inline-flex"
+          className="text-muted-foreground hover:text-foreground hidden md:inline-flex"
           onClick={() => dispatch(toggleSidebar())}
-          aria-label="Toggle sidebar"
+          aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
         >
-          <PanelLeft className="size-4" />
+          {sidebarOpen ? (
+            <PanelLeftClose className="size-4" />
+          ) : (
+            <PanelLeftOpen className="size-4" />
+          )}
         </Button>
 
         <TopbarBreadcrumbs />
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onOpenCommandPalette}
-          className="text-muted-foreground hidden h-8 w-56 justify-between px-2.5 font-normal sm:inline-flex lg:w-64"
+          className="text-muted-foreground bg-surface-subtle hover:bg-surface hidden h-8.5 w-56 justify-between px-3 font-normal sm:inline-flex lg:w-64"
         >
           <span className="flex items-center gap-2">
             <Search className="size-3.5" aria-hidden="true" />
-            <span>Quick jump...</span>
+            <span>Search or jump...</span>
           </span>
           <Kbd>⌘K</Kbd>
         </Button>
@@ -179,96 +188,55 @@ export function AppTopbar({
           variant="ghost"
           size="icon-sm"
           onClick={onOpenCommandPalette}
-          className="sm:hidden"
+          className="text-muted-foreground hover:text-foreground sm:hidden"
           aria-label="Quick navigation"
         >
           <Search className="size-4" />
         </Button>
 
-        {/* Notifications Bell */}
+        {/* Notifications Bell Dropdown */}
+        <NotificationBellDropdown hasNewPulse={hasNewNotificationPulse} />
+
+        {/* User Profile Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              type="button"
               variant="ghost"
-              size="icon-sm"
-              aria-label="Notifications"
+              size="sm"
+              className="hover:bg-surface-subtle h-9 gap-2 rounded-full pr-2.5 pl-1.5"
             >
-              <Bell className="size-4" />
-             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80 p-0">
-            <div className="flex items-center justify-between border-b px-4 py-3">
-              <span className="text-sm font-semibold">Notifications</span>
-              <span className="text-muted-foreground text-xs">Inbox</span>
-            </div>
-            <span className="text-muted-foreground text-xs">0 new</span>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => dispatch(toggleSidebar())}>
-              <span className="flex items-center gap-2">
-                Mark all as read
-              </span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Theme Switcher */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="relative"
-              aria-label="Change theme"
-            >
-              <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-              <Moon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuLabel className="text-xs">Appearance</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {themeOptions.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuItem
-                key={value}
-                onSelect={() => dispatch(setTheme(value))}
-              >
-                <Icon />
-                <span>{label}</span>
-                {theme === value ? <Check className="ml-auto size-3.5" /> : null}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* User Menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-8 gap-2 px-1.5">
-              <UserAvatar
-                name={user?.name ?? '?'}
-                size="sm"
-                shape="rounded"
-                className="size-6 text-[10px]"
-              />
-              <span className="hidden max-w-28 truncate text-sm font-medium md:inline">
+              <UserAvatar name={user?.name ?? '?'} size="sm" />
+              <span className="text-foreground hidden max-w-28 truncate text-xs font-semibold md:inline">
                 {user?.name ?? 'Account'}
               </span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>
-              <div className="truncate font-medium">{user?.name}</div>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuLabel className="py-2">
+              <div className="text-foreground truncate font-semibold">
+                {user?.name}
+              </div>
               <div className="text-muted-foreground truncate text-xs font-normal">
                 {user?.email}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
+              <Link to="/notifications">
+                <Bell />
+                Notifications
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
               <Link to="/profile">
                 <UserRound />
-                Profile &amp; Settings
+                Profile
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <Settings />
+                Settings
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

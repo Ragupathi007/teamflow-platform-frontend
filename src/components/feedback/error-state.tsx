@@ -11,17 +11,36 @@ interface ErrorStateProps {
   className?: string
 }
 
-export function ErrorState({ title = 'Something went wrong', message = 'We could not load this content. Please try again.', onRetry, action, className }: ErrorStateProps) {
+export function ErrorState({
+  title = 'Something went wrong',
+  message = 'We could not load this content. Please try again.',
+  onRetry,
+  action,
+  className,
+}: ErrorStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-lg border bg-card px-6 py-10 text-center', className)} role="alert">
-      <div className="bg-destructive/10 text-destructive mb-4 flex size-10 items-center justify-center rounded-md">
+    <div
+      className={cn(
+        'border-error/25 bg-surface flex flex-col items-center justify-center rounded-lg border px-6 py-10 text-center shadow-[var(--shadow-card)]',
+        className,
+      )}
+      role="alert"
+    >
+      <div className="bg-error/10 text-error mb-4 flex size-11 items-center justify-center rounded-full">
         <AlertTriangle className="size-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-6">{message}</p>
+      <h3 className="text-foreground text-sm font-semibold">{title}</h3>
+      <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-relaxed">
+        {message}
+      </p>
       {onRetry || action ? (
         <div className="mt-5 flex items-center gap-2">
-          {onRetry ? <Button variant="outline" size="sm" onClick={onRetry}><RefreshCw className="size-4" />Try again</Button> : null}
+          {onRetry ? (
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              <RefreshCw className="size-3.5" />
+              Try again
+            </Button>
+          ) : null}
           {action}
         </div>
       ) : null}

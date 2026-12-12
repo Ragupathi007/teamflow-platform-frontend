@@ -1,16 +1,16 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  Activity,
+  Bell,
   Building2,
   FolderKanban,
   KanbanSquare,
   LayoutDashboard,
-  Monitor,
-  Moon,
-  Sun,
-  UserRound,
+  ListTodo,
+  Settings,
+  Users,
 } from 'lucide-react'
-import { useAppDispatch } from '@/app/hooks'
 import {
   CommandDialog,
   CommandEmpty,
@@ -23,7 +23,6 @@ import {
 } from '@/components/ui/command'
 import { useWorkspaceProjects } from '@/features/projects/projects.hooks'
 import { useWorkspaces } from '@/features/workspaces/workspaces.hooks'
-import { setTheme } from '@/store/ui-slice'
 
 interface CommandPaletteProps {
   open: boolean
@@ -37,7 +36,6 @@ export function CommandPalette({
   activeWorkspaceId,
 }: CommandPaletteProps) {
   const navigate = useNavigate()
-  const dispatch = useAppDispatch()
   const workspacesQuery = useWorkspaces()
   const workspaces = workspacesQuery.data ?? []
   const targetWorkspaceId = activeWorkspaceId || workspaces[0]?.id
@@ -65,25 +63,45 @@ export function CommandPalette({
       open={open}
       onOpenChange={onOpenChange}
       title="Quick navigation"
-      description="Jump to pages, workspaces, projects, or change appearance."
+      description="Jump to pages, workspaces, and projects."
     >
-      <CommandInput placeholder="Search workspaces, projects, or commands..." />
+      <CommandInput placeholder="Search pages, workspaces, or projects..." />
       <CommandList>
         <CommandEmpty>No matching results.</CommandEmpty>
 
         <CommandGroup heading="Navigation">
           <CommandItem onSelect={() => go('/dashboard')}>
             <LayoutDashboard />
-            <span>For you</span>
+            <span>Dashboard</span>
             <CommandShortcut>Home</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={() => go('/workspaces')}>
             <Building2 />
-            <span>All workspaces</span>
+            <span>Workspaces</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go('/projects')}>
+            <FolderKanban />
+            <span>Projects</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go('/issues')}>
+            <ListTodo />
+            <span>Issues</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go('/notifications')}>
+            <Bell />
+            <span>Notifications</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go('/activity')}>
+            <Activity />
+            <span>Activity</span>
+          </CommandItem>
+          <CommandItem onSelect={() => go('/members')}>
+            <Users />
+            <span>Team &amp; Members</span>
           </CommandItem>
           <CommandItem onSelect={() => go('/profile')}>
-            <UserRound />
-            <span>Profile &amp; appearance</span>
+            <Settings />
+            <span>Profile &amp; Settings</span>
           </CommandItem>
         </CommandGroup>
 
@@ -147,37 +165,6 @@ export function CommandPalette({
             </CommandGroup>
           </>
         ) : null}
-
-        <CommandSeparator />
-        <CommandGroup heading="Theme">
-          <CommandItem
-            onSelect={() => {
-              dispatch(setTheme('light'))
-              onOpenChange(false)
-            }}
-          >
-            <Sun />
-            <span>Switch to light theme</span>
-          </CommandItem>
-          <CommandItem
-            onSelect={() => {
-              dispatch(setTheme('dark'))
-              onOpenChange(false)
-            }}
-          >
-            <Moon />
-            <span>Switch to dark theme</span>
-          </CommandItem>
-          <CommandItem
-            onSelect={() => {
-              dispatch(setTheme('system'))
-              onOpenChange(false)
-            }}
-          >
-            <Monitor />
-            <span>Use system theme</span>
-          </CommandItem>
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   )

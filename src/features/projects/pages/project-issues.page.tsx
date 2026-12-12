@@ -76,13 +76,15 @@ export function ProjectIssuesPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput)
+      setPage(0)
     }, 200)
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  useEffect(() => {
+  const handleFiltersChange = (next: IssueFilters) => {
+    setFilters(next)
     setPage(0)
-  }, [filters.status, filters.type, filters.priority, filters.assigneeId, filters.reporterId, filters.sortBy, filters.sortOrder, debouncedSearch])
+  }
 
   const queryFilters = useMemo(
     () => ({ ...filters, search: debouncedSearch, limit: pageSize, offset: page * pageSize }),
@@ -215,7 +217,7 @@ export function ProjectIssuesPage() {
         searchInput={searchInput}
         onSearchChange={setSearchInput}
         filters={filters}
-        onFiltersChange={setFilters}
+        onFiltersChange={handleFiltersChange}
         onResetFilters={resetFilters}
         members={members}
       />

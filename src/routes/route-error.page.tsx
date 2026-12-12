@@ -12,7 +12,11 @@ export function RouteErrorPage() {
   return (
     <main className="bg-background flex min-h-svh items-center justify-center px-6">
       <div className="w-full max-w-md">
-        <ErrorState title="This page could not be displayed" message={getErrorMessage(error)} onRetry={() => window.location.reload()} />
+        <ErrorState
+          title="This page could not be displayed"
+          message={getErrorMessage(error)}
+          onRetry={() => window.location.reload()}
+        />
       </div>
     </main>
   )

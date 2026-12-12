@@ -133,7 +133,7 @@ export function WorkspaceMembersCard({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="flex flex-col gap-2 border-b p-4 sm:flex-row sm:items-center">
+        <div className="border-border bg-surface-subtle/40 flex flex-col gap-2.5 border-b p-4 sm:flex-row sm:items-center">
           <div className="relative w-full sm:max-w-xs">
             <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members..." className="pl-9" />

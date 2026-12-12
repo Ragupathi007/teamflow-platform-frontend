@@ -4,6 +4,7 @@ import { queryKeys } from '@/lib/query-keys'
 import {
   createProjectRequest,
   deleteProjectRequest,
+  getAllProjectsRequest,
   getProjectRequest,
   getWorkspaceProjectsRequest,
   updateProjectRequest,
@@ -11,6 +12,7 @@ import {
 import type { CreateProjectRequest, UpdateProjectRequest } from './projects.types'
 
 export type ProjectListParams = {
+  workspaceId?: string
   search?: string
   sortBy?: 'createdAt' | 'updatedAt'
   sortOrder?: 'asc' | 'desc'
@@ -18,7 +20,20 @@ export type ProjectListParams = {
   offset?: number
 }
 
-export function useWorkspaceProjects(workspaceId: string | undefined, params: ProjectListParams = { limit: 100, offset: 0 }) {
+export function useAllProjects(
+  params: ProjectListParams = { limit: 100, offset: 0 },
+) {
+  return useQuery({
+    queryKey: queryKeys.allProjects(params as Record<string, unknown>),
+    queryFn: () => getAllProjectsRequest(params),
+    staleTime: 60_000,
+  })
+}
+
+export function useWorkspaceProjects(
+  workspaceId: string | undefined,
+  params: ProjectListParams = { limit: 100, offset: 0 },
+) {
   return useQuery({
     queryKey: [...queryKeys.projects(workspaceId ?? ''), params],
     queryFn: () => {
@@ -58,6 +73,9 @@ export function useCreateProject(workspaceId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projects(workspaceId),
       })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Project created successfully')
     },
   })
@@ -74,6 +92,8 @@ export function useUpdateProject(workspaceId: string, projectId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projects(workspaceId),
       })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Project updated successfully')
     },
   })
@@ -89,6 +109,9 @@ export function useDeleteProject(workspaceId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projects(workspaceId),
       })
+      void queryClient.invalidateQueries({ queryKey: ['all-projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary })
       toast.success('Project deleted successfully')
     },
   })

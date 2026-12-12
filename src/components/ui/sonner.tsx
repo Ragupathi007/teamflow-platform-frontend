@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -6,29 +7,26 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
-import { useAppSelector } from '@/app/hooks'
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const theme = useAppSelector((state) => state.ui.theme)
-
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme="light"
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <CircleCheckIcon className="text-success size-4" />,
+        info: <InfoIcon className="text-primary size-4" />,
+        warning: <TriangleAlertIcon className="text-warning size-4" />,
+        error: <OctagonXIcon className="text-error size-4" />,
+        loading: <Loader2Icon className="text-primary size-4 animate-spin" />,
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)',
-        } as React.CSSProperties
+          '--normal-bg': 'var(--color-surface)',
+          '--normal-text': 'var(--color-text-primary)',
+          '--normal-border': 'var(--color-border)',
+          '--border-radius': 'var(--radius-md)',
+        } as CSSProperties
       }
       {...props}
     />

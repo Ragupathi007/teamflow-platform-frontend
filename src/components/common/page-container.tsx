@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTransition } from '@/components/common/motion'
 import { cn } from '@/lib/utils'
 
 interface PageContainerProps {
@@ -21,12 +22,12 @@ export function PageContainer({
   return (
     <main
       className={cn(
-        'mx-auto w-full px-4 py-6 sm:px-6',
+        'mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-7',
         sizeClasses[size],
         className,
       )}
     >
-      {children}
+      <PageTransition>{children}</PageTransition>
     </main>
   )
 }

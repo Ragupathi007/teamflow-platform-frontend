@@ -46,8 +46,8 @@ export function KanbanColumn({
       ref={setNodeRef}
       aria-label={`${meta.label} column`}
       className={cn(
-        'bg-surface-subtle flex h-full w-[292px] shrink-0 flex-col rounded-lg border transition-colors sm:w-[304px]',
-        isOver && 'border-primary/60 bg-accent/50 ring-2 ring-primary/20',
+        'bg-surface-subtle/85 border-border flex h-full w-[296px] shrink-0 flex-col rounded-lg border transition-colors sm:w-[308px]',
+        isOver && 'border-primary/60 bg-primary/[0.04] ring-2 ring-primary/20',
       )}
     >
       {/* Column Header */}
@@ -61,7 +61,7 @@ export function KanbanColumn({
             {meta.label}
           </h2>
           <Badge
-            variant="secondary"
+            variant="neutral"
             className="h-5 min-w-5 justify-center px-1.5 text-[11px] tabular-nums"
           >
             {issues.length}

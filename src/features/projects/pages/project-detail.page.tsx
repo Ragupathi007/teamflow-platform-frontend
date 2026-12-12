@@ -132,7 +132,7 @@ export function ProjectDetailPage() {
 
       <PageHeader
         leading={
-          <div className="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-lg">
+          <div className="bg-secondary/10 text-secondary flex size-12 items-center justify-center rounded-md">
             <FolderKanban className="size-5" aria-hidden="true" />
           </div>
         }
@@ -223,16 +223,16 @@ export function ProjectDetailPage() {
                   </div>
                   <Progress value={completionPct} />
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-2.5 pt-2 sm:grid-cols-5">
                     {STATUS_ORDER.map((status) => (
                       <div
                         key={status}
-                        className="bg-muted/40 rounded-md border px-3 py-2.5"
+                        className="border-border bg-surface-subtle/70 rounded-sm border px-3.5 py-3"
                       >
                         <p className="text-muted-foreground truncate text-[11px] font-medium">
                           {formatIssueLabel(status)}
                         </p>
-                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                        <p className="text-foreground mt-1 text-xl font-semibold tabular-nums">
                           {issuesQuery.isLoading ? '—' : statusCounts[status]}
                         </p>
                       </div>

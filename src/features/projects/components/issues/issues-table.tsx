@@ -39,15 +39,15 @@ export function IssuesTable({
     <Card className="overflow-hidden py-0">
       <Table>
         <TableHeader>
-          <TableRow className="bg-muted/40 hover:bg-muted/40">
-            <TableHead className="w-28 px-4">Key</TableHead>
-            <TableHead className="min-w-[240px] px-4">Summary</TableHead>
-            <TableHead className="px-4">Type</TableHead>
-            <TableHead className="px-4">Status</TableHead>
-            <TableHead className="px-4">Priority</TableHead>
-            <TableHead className="px-4">Assignee</TableHead>
-            <TableHead className="hidden px-4 lg:table-cell">Reporter</TableHead>
-            <TableHead className="hidden px-4 xl:table-cell">Created</TableHead>
+          <TableRow className="hover:bg-surface-subtle">
+            <TableHead className="w-28">Key</TableHead>
+            <TableHead className="min-w-[240px]">Summary</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Priority</TableHead>
+            <TableHead>Assignee</TableHead>
+            <TableHead className="hidden lg:table-cell">Reporter</TableHead>
+            <TableHead className="hidden xl:table-cell">Created</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

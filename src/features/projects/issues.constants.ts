@@ -36,33 +36,28 @@ export const ISSUE_STATUS_META: Record<
 > = {
   backlog: {
     label: 'Backlog',
-    dotClass: 'bg-slate-400 dark:bg-slate-500',
-    badgeClass:
-      'border-slate-200 bg-slate-100/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300',
+    dotClass: 'bg-muted-foreground',
+    badgeClass: 'border-border bg-surface-subtle text-muted-foreground',
   },
   todo: {
     label: 'To Do',
-    dotClass: 'bg-blue-500',
-    badgeClass:
-      'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300',
+    dotClass: 'bg-primary',
+    badgeClass: 'border-primary/25 bg-primary/10 text-primary',
   },
   in_progress: {
     label: 'In Progress',
-    dotClass: 'bg-amber-500',
-    badgeClass:
-      'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300',
+    dotClass: 'bg-warning',
+    badgeClass: 'border-warning/30 bg-warning/10 text-warning',
   },
   in_review: {
     label: 'In Review',
-    dotClass: 'bg-violet-500',
-    badgeClass:
-      'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800/70 dark:bg-violet-950/60 dark:text-violet-300',
+    dotClass: 'bg-secondary',
+    badgeClass: 'border-secondary/25 bg-secondary/10 text-secondary',
   },
   done: {
     label: 'Done',
-    dotClass: 'bg-emerald-500',
-    badgeClass:
-      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300',
+    dotClass: 'bg-success',
+    badgeClass: 'border-success/25 bg-success/10 text-success',
   },
 }
 
@@ -73,32 +68,27 @@ export const ISSUE_PRIORITY_META: Record<
   lowest: {
     label: 'Lowest',
     icon: ChevronsDown,
-    className:
-      'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400',
+    className: 'border-border bg-surface-subtle text-muted-foreground',
   },
   low: {
     label: 'Low',
     icon: ArrowDown,
-    className:
-      'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/60 dark:text-sky-300',
+    className: 'border-primary/20 bg-primary/8 text-primary',
   },
   medium: {
     label: 'Medium',
     icon: ArrowRight,
-    className:
-      'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300',
+    className: 'border-secondary/25 bg-secondary/10 text-secondary',
   },
   high: {
     label: 'High',
     icon: ArrowUp,
-    className:
-      'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800/70 dark:bg-orange-950/60 dark:text-orange-300',
+    className: 'border-warning/30 bg-warning/10 text-warning',
   },
   highest: {
     label: 'Highest',
     icon: ChevronsUp,
-    className:
-      'border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300',
+    className: 'border-error/25 bg-error/10 text-error',
   },
 }
 
@@ -109,29 +99,25 @@ export const ISSUE_TYPE_META: Record<
   task: {
     label: 'Task',
     icon: CheckSquare,
-    iconClass: 'text-blue-600 dark:text-blue-400',
-    badgeClass:
-      'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300',
+    iconClass: 'text-primary',
+    badgeClass: 'border-primary/20 bg-primary/8 text-primary',
   },
   bug: {
     label: 'Bug',
     icon: Bug,
-    iconClass: 'text-red-600 dark:text-red-400',
-    badgeClass:
-      'border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300',
+    iconClass: 'text-error',
+    badgeClass: 'border-error/25 bg-error/10 text-error',
   },
   story: {
     label: 'Story',
     icon: Bookmark,
-    iconClass: 'text-emerald-600 dark:text-emerald-400',
-    badgeClass:
-      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300',
+    iconClass: 'text-success',
+    badgeClass: 'border-success/25 bg-success/10 text-success',
   },
   epic: {
     label: 'Epic',
     icon: Zap,
-    iconClass: 'text-violet-600 dark:text-violet-400',
-    badgeClass:
-      'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800/70 dark:bg-violet-950/60 dark:text-violet-300',
+    iconClass: 'text-secondary',
+    badgeClass: 'border-secondary/25 bg-secondary/10 text-secondary',
   },
 }

@@ -205,7 +205,7 @@ function IssueDetailContent({
       </div>
 
       {/* Properties Sidebar */}
-      <aside className="bg-surface-subtle h-fit space-y-4 rounded-lg border p-4">
+      <aside className="border-border bg-surface-subtle/80 h-fit space-y-4 rounded-md border p-4">
         <div className="space-y-1.5">
           <Label className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
             Status

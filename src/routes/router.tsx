@@ -53,15 +53,6 @@ export const router = createBrowserRouter([
                 },
               },
               {
-                path: '/profile',
-                lazy: async () => {
-                  const { ProfilePage } = await import(
-                    '@/features/users/pages/profile.page'
-                  )
-                  return { Component: ProfilePage }
-                },
-              },
-              {
                 path: '/workspaces',
                 lazy: async () => {
                   const { WorkspacesPage } = await import(
@@ -77,6 +68,69 @@ export const router = createBrowserRouter([
                     '@/features/workspaces/pages/workspace-detail.page'
                   )
                   return { Component: WorkspaceDetailPage }
+                },
+              },
+              {
+                path: '/projects',
+                lazy: async () => {
+                  const { ProjectsPage } = await import(
+                    '@/features/projects/pages/projects.page'
+                  )
+                  return { Component: ProjectsPage }
+                },
+              },
+              {
+                path: '/issues',
+                lazy: async () => {
+                  const { IssuesPage } = await import(
+                    '@/features/projects/pages/issues.page'
+                  )
+                  return { Component: IssuesPage }
+                },
+              },
+              {
+                path: '/notifications',
+                lazy: async () => {
+                  const { NotificationsPage } = await import(
+                    '@/features/notifications/pages/notifications.page'
+                  )
+                  return { Component: NotificationsPage }
+                },
+              },
+              {
+                path: '/activity',
+                lazy: async () => {
+                  const { ActivityPage } = await import(
+                    '@/features/activity/pages/activity.page'
+                  )
+                  return { Component: ActivityPage }
+                },
+              },
+              {
+                path: '/members',
+                lazy: async () => {
+                  const { MembersPage } = await import(
+                    '@/features/workspaces/pages/members.page'
+                  )
+                  return { Component: MembersPage }
+                },
+              },
+              {
+                path: '/profile',
+                lazy: async () => {
+                  const { ProfilePage } = await import(
+                    '@/features/users/pages/profile.page'
+                  )
+                  return { Component: ProfilePage }
+                },
+              },
+              {
+                path: '/settings',
+                lazy: async () => {
+                  const { ProfilePage } = await import(
+                    '@/features/users/pages/profile.page'
+                  )
+                  return { Component: ProfilePage }
                 },
               },
               {

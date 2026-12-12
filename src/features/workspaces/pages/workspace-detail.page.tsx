@@ -133,7 +133,7 @@ export function WorkspaceDetailPage() {
 
       <PageHeader
         leading={
-          <div className="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-lg">
+          <div className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-md">
             <Building2 className="size-5" aria-hidden="true" />
           </div>
         }
@@ -190,7 +190,7 @@ export function WorkspaceDetailPage() {
         </TabsList>
 
         <TabsContent value="projects">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="border-border bg-surface mb-5 flex flex-col gap-3 rounded-lg border p-3.5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-xs">
               <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
               <Input value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)} placeholder="Search projects..." className="pl-9" aria-label="Search projects" />

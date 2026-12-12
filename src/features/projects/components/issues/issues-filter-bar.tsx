@@ -9,6 +9,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import {
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+} from '../../issues.constants'
 import type {
   IssueFilters,
   IssuePriority,
@@ -19,11 +24,6 @@ import type {
 } from '../../issues.types'
 import { formatIssueLabel } from '../../issues.utils'
 import type { ProjectMember } from '../../project-members.types'
-import {
-  ISSUE_PRIORITIES,
-  ISSUE_STATUSES,
-  ISSUE_TYPES,
-} from '../../issues.constants'
 
 export type IssuesViewMode = 'board' | 'list'
 
@@ -59,7 +59,7 @@ export function IssuesFilterBar({
     (filters.sortOrder && filters.sortOrder !== 'desc')
 
   return (
-    <div className="bg-card mb-4 flex flex-col gap-3 rounded-lg border p-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="border-border bg-surface mb-4 flex flex-col gap-3 rounded-lg border p-3.5 shadow-[var(--shadow-card)] lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         {/* Search */}
         <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
@@ -72,28 +72,27 @@ export function IssuesFilterBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search issues..."
             aria-label="Search issues"
-            className="h-8 pr-7 pl-8 text-sm"
+            className="h-8.5 pr-7 pl-8 text-sm"
           />
           {searchInput ? (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer"
             >
               <X className="size-3.5" />
             </button>
           ) : null}
         </div>
 
-        {/* Status filter */}
         <Select
           value={filters.status ?? 'all'}
           onValueChange={(v) =>
             onFiltersChange({ ...filters, status: v as IssueStatus | 'all' })
           }
         >
-          <SelectTrigger className="h-8 w-[135px] text-xs" aria-label="Filter by status">
+          <SelectTrigger className="h-8.5 w-[135px] text-xs" aria-label="Filter by status">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -106,14 +105,13 @@ export function IssuesFilterBar({
           </SelectContent>
         </Select>
 
-        {/* Type filter */}
         <Select
           value={filters.type ?? 'all'}
           onValueChange={(v) =>
             onFiltersChange({ ...filters, type: v as IssueType | 'all' })
           }
         >
-          <SelectTrigger className="h-8 w-[125px] text-xs" aria-label="Filter by type">
+          <SelectTrigger className="h-8.5 w-[125px] text-xs" aria-label="Filter by type">
             <SelectValue placeholder="Type" />
           </SelectTrigger>
           <SelectContent>
@@ -126,7 +124,6 @@ export function IssuesFilterBar({
           </SelectContent>
         </Select>
 
-        {/* Priority filter */}
         <Select
           value={filters.priority ?? 'all'}
           onValueChange={(v) =>
@@ -136,7 +133,7 @@ export function IssuesFilterBar({
             })
           }
         >
-          <SelectTrigger className="h-8 w-[135px] text-xs" aria-label="Filter by priority">
+          <SelectTrigger className="h-8.5 w-[135px] text-xs" aria-label="Filter by priority">
             <SelectValue placeholder="Priority" />
           </SelectTrigger>
           <SelectContent>
@@ -149,14 +146,13 @@ export function IssuesFilterBar({
           </SelectContent>
         </Select>
 
-        {/* Assignee filter */}
         <Select
           value={filters.assigneeId ?? 'all'}
           onValueChange={(v) =>
             onFiltersChange({ ...filters, assigneeId: v })
           }
         >
-          <SelectTrigger className="h-8 w-[155px] text-xs" aria-label="Filter by assignee">
+          <SelectTrigger className="h-8.5 w-[155px] text-xs" aria-label="Filter by assignee">
             <SelectValue placeholder="Assignee" />
           </SelectTrigger>
           <SelectContent>
@@ -169,14 +165,13 @@ export function IssuesFilterBar({
           </SelectContent>
         </Select>
 
-        {/* Reporter filter */}
         <Select
           value={filters.reporterId ?? 'all'}
           onValueChange={(v) =>
             onFiltersChange({ ...filters, reporterId: v })
           }
         >
-          <SelectTrigger className="h-8 w-[155px] text-xs" aria-label="Filter by reporter">
+          <SelectTrigger className="h-8.5 w-[155px] text-xs" aria-label="Filter by reporter">
             <SelectValue placeholder="Reporter" />
           </SelectTrigger>
           <SelectContent>
@@ -191,9 +186,11 @@ export function IssuesFilterBar({
 
         <Select
           value={filters.sortBy ?? 'createdAt'}
-          onValueChange={(v) => onFiltersChange({ ...filters, sortBy: v as IssueSortBy })}
+          onValueChange={(v) =>
+            onFiltersChange({ ...filters, sortBy: v as IssueSortBy })
+          }
         >
-          <SelectTrigger className="h-8 w-[140px] text-xs" aria-label="Sort by">
+          <SelectTrigger className="h-8.5 w-[140px] text-xs" aria-label="Sort by">
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>
@@ -205,14 +202,16 @@ export function IssuesFilterBar({
 
         <Select
           value={filters.sortOrder ?? 'desc'}
-          onValueChange={(v) => onFiltersChange({ ...filters, sortOrder: v as SortOrder })}
+          onValueChange={(v) =>
+            onFiltersChange({ ...filters, sortOrder: v as SortOrder })
+          }
         >
-          <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Sort order">
+          <SelectTrigger className="h-8.5 w-[125px] text-xs" aria-label="Sort order">
             <SelectValue placeholder="Order" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="desc">Descending</SelectItem>
-            <SelectItem value="asc">Ascending</SelectItem>
+            <SelectItem value="desc">Newest first</SelectItem>
+            <SelectItem value="asc">Oldest first</SelectItem>
           </SelectContent>
         </Select>
 
@@ -221,7 +220,7 @@ export function IssuesFilterBar({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 px-2.5 text-xs"
+            className="h-8.5 px-2.5 text-xs"
             onClick={onResetFilters}
           >
             <RotateCcw className="size-3.5" />
@@ -230,7 +229,6 @@ export function IssuesFilterBar({
         ) : null}
       </div>
 
-      {/* View Switcher (Kanban default vs List) */}
       <div className="flex shrink-0 items-center justify-end">
         <ToggleGroup
           type="single"

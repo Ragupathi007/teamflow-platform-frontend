@@ -12,6 +12,8 @@ export interface Workspace {
 
 export interface WorkspaceWithRole extends Workspace {
   role: WorkspaceRole
+  projectCount?: number
+  memberCount?: number
 }
 
 export interface CreateWorkspaceRequest {

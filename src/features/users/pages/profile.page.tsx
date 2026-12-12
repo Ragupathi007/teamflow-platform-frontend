@@ -5,12 +5,12 @@ import { format } from 'date-fns'
 import {
   CalendarDays,
   Loader2,
+  LogOut,
   Mail,
-  Monitor,
-  Moon,
-  Palette,
+  PanelLeft,
   Save,
-  Sun,
+  ShieldCheck,
+  SlidersHorizontal,
   UserRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -38,11 +38,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useCurrentUser } from '@/features/auth/auth.hooks'
+import { useCurrentUser, useLogout } from '@/features/auth/auth.hooks'
 import { toApiError } from '@/lib/api-error'
 import { applyServerErrors } from '@/lib/form-errors'
-import { cn } from '@/lib/utils'
-import { setSidebarOpen, setTheme, type Theme } from '@/store/ui-slice'
+import { setSidebarOpen } from '@/store/ui-slice'
 import { useUpdateProfile, useUser } from '../users.hooks'
 import {
   updateProfileSchema,
@@ -51,13 +50,13 @@ import {
 
 export function ProfilePage() {
   const dispatch = useAppDispatch()
-  const theme = useAppSelector((state) => state.ui.theme)
   const sidebarOpen = useAppSelector((state) => state.ui.sidebarOpen)
 
   const { data: currentUser } = useCurrentUser()
   const userQuery = useUser(currentUser?.id)
   const profile = userQuery.data
   const updateMutation = useUpdateProfile()
+  const logoutMutation = useLogout()
   const [formError, setFormError] = useState<string | null>(null)
 
   const {
@@ -75,10 +74,7 @@ export function ProfilePage() {
   })
 
   useEffect(() => {
-    if (!profile) {
-      return
-    }
-
+    if (!profile) return
     reset({
       name: profile.name,
       email: profile.email,
@@ -153,76 +149,54 @@ export function ProfilePage() {
     )
   }
 
-  const themeOptions: {
-    value: Theme
-    label: string
-    description: string
-    icon: typeof Sun
-  }[] = [
-    {
-      value: 'light',
-      label: 'Light',
-      description: 'Crisp high-contrast daylight workspace',
-      icon: Sun,
-    },
-    {
-      value: 'dark',
-      label: 'Dark',
-      description: 'Low-glare dark slate interface',
-      icon: Moon,
-    },
-    {
-      value: 'system',
-      label: 'System',
-      description: 'Automatically match your OS appearance',
-      icon: Monitor,
-    },
-  ]
-
   return (
     <PageContainer size="default">
       <PageHeader
         eyebrow="Account"
         title="Profile & Settings"
-        description="Manage your personal information, sign-in email, and interface preferences."
+        description="Manage your personal information, workspace preferences, and active session."
       />
 
       <Tabs defaultValue="profile" className="space-y-5">
-        <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsList variant="line" className="w-full justify-start">
           <TabsTrigger value="profile">
             <UserRound />
             Profile
           </TabsTrigger>
-          <TabsTrigger value="appearance">
-            <Palette />
-            Appearance
+          <TabsTrigger value="preferences">
+            <SlidersHorizontal />
+            Preferences
+          </TabsTrigger>
+          <TabsTrigger value="security">
+            <ShieldCheck />
+            Security &amp; Session
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
-          <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="grid gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
             <Card className="h-fit py-0">
               <CardHeader className="items-center border-b py-6 text-center">
                 <UserAvatar name={profile.name} size="lg" />
-                <div className="mt-2 space-y-1">
+                <div className="mt-2.5 space-y-1">
                   <CardTitle className="text-base">{profile.name}</CardTitle>
                   <CardDescription className="truncate text-xs">
                     {profile.email}
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="mx-auto mt-1">
+                <Badge variant="success" className="mx-auto mt-1.5">
                   Active Member
                 </Badge>
               </CardHeader>
               <CardContent className="px-5 py-2">
                 <DetailList>
                   <DetailRow icon={Mail} label="Email">
-                    <span className="max-w-[160px] truncate text-xs font-normal">
+                    <span className="max-w-[165px] truncate text-xs font-normal">
                       {profile.email}
                     </span>
                   </DetailRow>
                   <DetailRow icon={CalendarDays} label="Joined">
-                    <span className="text-xs">
+                    <span className="text-xs tabular-nums">
                       {format(new Date(profile.createdAt), 'MMM d, yyyy')}
                     </span>
                   </DetailRow>
@@ -239,7 +213,7 @@ export function ProfilePage() {
               </CardHeader>
 
               <form onSubmit={onSubmit} noValidate>
-                <CardContent className="space-y-4 p-5">
+                <CardContent className="space-y-4 p-6">
                   <FormField
                     id="name"
                     label="Full name"
@@ -313,84 +287,79 @@ export function ProfilePage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="appearance">
-          <div className="space-y-6">
-            <Card className="py-0">
-              <CardHeader className="border-b py-4">
-                <CardTitle className="text-base">Theme</CardTitle>
-                <CardDescription>
-                  Choose how TeamFlow looks on this device.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-3 p-5 sm:grid-cols-3">
-                {themeOptions.map(
-                  ({ value, label, description, icon: Icon }) => {
-                    const active = theme === value
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => dispatch(setTheme(value))}
-                        aria-pressed={active}
-                        className={cn(
-                          'flex flex-col items-start rounded-lg border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                          active
-                            ? 'border-primary bg-accent/60'
-                            : 'hover:bg-muted/50',
-                        )}
-                      >
-                        <div className="flex w-full items-center justify-between">
-                          <Icon
-                            className={cn(
-                              'size-4',
-                              active ? 'text-primary' : 'text-muted-foreground',
-                            )}
-                          />
-                          {active ? (
-                            <Badge variant="default" className="text-[10px]">
-                              Active
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <p className="mt-3 text-sm font-semibold">{label}</p>
-                        <p className="text-muted-foreground mt-0.5 text-xs">
-                          {description}
-                        </p>
-                      </button>
-                    )
-                  },
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="py-0">
-              <CardHeader className="border-b py-4">
-                <CardTitle className="text-base">Navigation layout</CardTitle>
-                <CardDescription>
-                  Customize workspace sidebar behavior on desktop.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-4">
+        <TabsContent value="preferences">
+          <Card className="py-0">
+            <CardHeader className="border-b py-4">
+              <CardTitle className="text-base">Navigation &amp; layout</CardTitle>
+              <CardDescription>
+                Customize your workspace navigation behavior on desktop screens.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="bg-primary/10 text-primary mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-sm">
+                    <PanelLeft className="size-4" aria-hidden="true" />
+                  </div>
                   <div className="space-y-0.5">
                     <Label htmlFor="sidebar-expanded-switch">
-                      Expanded sidebar
+                      Expanded sidebar by default
                     </Label>
                     <p className="text-muted-foreground text-xs">
-                      Show full workspace and project names in the left sidebar.
+                      Show full navigation labels and workspace projects in the left sidebar.
                     </p>
                   </div>
-                  <Switch
-                    id="sidebar-expanded-switch"
-                    checked={sidebarOpen}
-                    onCheckedChange={(checked) =>
-                      dispatch(setSidebarOpen(checked))
-                    }
-                  />
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+                <Switch
+                  id="sidebar-expanded-switch"
+                  checked={sidebarOpen}
+                  onCheckedChange={(checked) =>
+                    dispatch(setSidebarOpen(checked))
+                  }
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="security">
+          <Card className="py-0">
+            <CardHeader className="border-b py-4">
+              <CardTitle className="text-base">Session &amp; authentication</CardTitle>
+              <CardDescription>
+                Your session is authenticated via signed JWT bearer tokens.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 p-6">
+              <div className="border-border bg-surface-subtle/70 flex flex-col gap-3 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground text-sm font-semibold">
+                      Current browser session
+                    </span>
+                    <Badge variant="success">Authenticated</Badge>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Signed in as {profile.email}. Real-time notifications are connected over authenticated WebSocket.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={logoutMutation.isPending}
+                  onClick={() => logoutMutation.mutate()}
+                >
+                  {logoutMutation.isPending ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <LogOut />
+                  )}
+                  Sign out
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </PageContainer>
