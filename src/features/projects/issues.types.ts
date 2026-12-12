@@ -35,12 +35,18 @@ export interface UpdateIssueRequest {
   assigneeId?: string | null
 }
 
+export type IssueSortBy = 'createdAt' | 'updatedAt' | 'priority'
+export type SortOrder = 'asc' | 'desc'
+
 export interface IssueFilters {
   status?: IssueStatus | 'all'
   type?: IssueType | 'all'
   priority?: IssuePriority | 'all'
   assigneeId?: string | 'all'
+  reporterId?: string | 'all'
   search?: string
+  sortBy?: IssueSortBy
+  sortOrder?: SortOrder
   limit?: number
   offset?: number
 }

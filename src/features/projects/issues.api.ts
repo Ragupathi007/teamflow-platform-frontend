@@ -8,7 +8,10 @@ function cleanFilters(filters: IssueFilters) {
   if (filters.type && filters.type !== 'all') params.type = filters.type
   if (filters.priority && filters.priority !== 'all') params.priority = filters.priority
   if (filters.assigneeId && filters.assigneeId !== 'all') params.assigneeId = filters.assigneeId
+  if (filters.reporterId && filters.reporterId !== 'all') params.reporterId = filters.reporterId
   if (filters.search?.trim()) params.search = filters.search.trim()
+  if (filters.sortBy) params.sortBy = filters.sortBy
+  if (filters.sortOrder) params.sortOrder = filters.sortOrder
   if (typeof filters.limit === 'number') params.limit = filters.limit
   if (typeof filters.offset === 'number') params.offset = filters.offset
   return params

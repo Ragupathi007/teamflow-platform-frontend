@@ -13,7 +13,15 @@ import type {
   UpdateWorkspaceRequest,
 } from './workspaces.types'
 
-export function useWorkspaces(params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
+export type WorkspaceListParams = {
+  search?: string
+  sortBy?: 'createdAt' | 'updatedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export function useWorkspaces(params: WorkspaceListParams = { limit: 100, offset: 0 }) {
   return useQuery({
     queryKey: [...queryKeys.workspaces, params],
     queryFn: () => getWorkspacesRequest(params),

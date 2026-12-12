@@ -10,7 +10,15 @@ import {
 } from './projects.api'
 import type { CreateProjectRequest, UpdateProjectRequest } from './projects.types'
 
-export function useWorkspaceProjects(workspaceId: string | undefined, params: { limit?: number; offset?: number } = { limit: 100, offset: 0 }) {
+export type ProjectListParams = {
+  search?: string
+  sortBy?: 'createdAt' | 'updatedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export function useWorkspaceProjects(workspaceId: string | undefined, params: ProjectListParams = { limit: 100, offset: 0 }) {
   return useQuery({
     queryKey: [...queryKeys.projects(workspaceId ?? ''), params],
     queryFn: () => {

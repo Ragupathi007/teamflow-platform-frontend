@@ -6,13 +6,27 @@ import type {
   UpdateProjectRequest,
 } from './projects.types'
 
+export type ProjectListParams = {
+  search?: string
+  sortBy?: 'createdAt' | 'updatedAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
 export async function getWorkspaceProjectsRequest(
   workspaceId: string,
-  params: { limit?: number; offset?: number } = {},
+  params: ProjectListParams = {},
 ): Promise<Project[]> {
+  const clean: Record<string, string | number> = {}
+  if (params.search?.trim()) clean.search = params.search.trim()
+  if (params.sortBy) clean.sortBy = params.sortBy
+  if (params.sortOrder) clean.sortOrder = params.sortOrder
+  if (typeof params.limit === 'number') clean.limit = params.limit
+  if (typeof params.offset === 'number') clean.offset = params.offset
   const { data } = await api.get<ApiSuccessResponse<Project[]>>(
     `/workspaces/${workspaceId}/projects`,
-    { params },
+    { params: clean },
   )
 
   return data.data

@@ -12,8 +12,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type {
   IssueFilters,
   IssuePriority,
+  IssueSortBy,
   IssueStatus,
   IssueType,
+  SortOrder,
 } from '../../issues.types'
 import { formatIssueLabel } from '../../issues.utils'
 import type { ProjectMember } from '../../project-members.types'
@@ -51,7 +53,10 @@ export function IssuesFilterBar({
     (filters.status && filters.status !== 'all') ||
     (filters.type && filters.type !== 'all') ||
     (filters.priority && filters.priority !== 'all') ||
-    (filters.assigneeId && filters.assigneeId !== 'all')
+    (filters.assigneeId && filters.assigneeId !== 'all') ||
+    (filters.reporterId && filters.reporterId !== 'all') ||
+    (filters.sortBy && filters.sortBy !== 'createdAt') ||
+    (filters.sortOrder && filters.sortOrder !== 'desc')
 
   return (
     <div className="bg-card mb-4 flex flex-col gap-3 rounded-lg border p-3 lg:flex-row lg:items-center lg:justify-between">
@@ -161,6 +166,53 @@ export function IssuesFilterBar({
                 {m.name}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+
+        {/* Reporter filter */}
+        <Select
+          value={filters.reporterId ?? 'all'}
+          onValueChange={(v) =>
+            onFiltersChange({ ...filters, reporterId: v })
+          }
+        >
+          <SelectTrigger className="h-8 w-[155px] text-xs" aria-label="Filter by reporter">
+            <SelectValue placeholder="Reporter" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All reporters</SelectItem>
+            {members.map((m) => (
+              <SelectItem key={`r-${m.userId}`} value={m.userId}>
+                {m.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.sortBy ?? 'createdAt'}
+          onValueChange={(v) => onFiltersChange({ ...filters, sortBy: v as IssueSortBy })}
+        >
+          <SelectTrigger className="h-8 w-[140px] text-xs" aria-label="Sort by">
+            <SelectValue placeholder="Sort by" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="createdAt">Created date</SelectItem>
+            <SelectItem value="updatedAt">Updated date</SelectItem>
+            <SelectItem value="priority">Priority</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.sortOrder ?? 'desc'}
+          onValueChange={(v) => onFiltersChange({ ...filters, sortOrder: v as SortOrder })}
+        >
+          <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Sort order">
+            <SelectValue placeholder="Order" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="desc">Descending</SelectItem>
+            <SelectItem value="asc">Ascending</SelectItem>
           </SelectContent>
         </Select>
 

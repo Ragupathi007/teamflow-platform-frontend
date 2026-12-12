@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import {
@@ -10,6 +10,8 @@ import {
   Hash,
   Pencil,
   Plus,
+  RotateCcw,
+  Search,
   Settings,
   ShieldCheck,
   Trash2,
@@ -29,6 +31,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCurrentUser } from '@/features/auth/auth.hooks'
 import { ProjectCard } from '@/features/projects/components/project-card'
@@ -45,12 +49,29 @@ export function WorkspaceDetailPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const workspaceQuery = useWorkspace(workspaceId)
   const workspacesQuery = useWorkspaces()
-  const projectsQuery = useWorkspaceProjects(workspaceId)
   const { data: currentUser } = useCurrentUser()
   const navigate = useNavigate()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [createProjectOpen, setCreateProjectOpen] = useState(false)
+  const [projectSearch, setProjectSearch] = useState('')
+  const [debouncedProjectSearch, setDebouncedProjectSearch] = useState('')
+  const [projectSortBy, setProjectSortBy] = useState<'createdAt' | 'updatedAt'>('createdAt')
+  const [projectSortOrder, setProjectSortOrder] = useState<'asc' | 'desc'>('desc')
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedProjectSearch(projectSearch), 250)
+    return () => window.clearTimeout(t)
+  }, [projectSearch])
+
+  const projectParams = useMemo(() => ({
+    search: debouncedProjectSearch || undefined,
+    sortBy: projectSortBy,
+    sortOrder: projectSortOrder,
+    limit: 100,
+    offset: 0,
+  }), [debouncedProjectSearch, projectSortBy, projectSortOrder])
+  const projectsQuery = useWorkspaceProjects(workspaceId, projectParams)
 
   const workspace = workspaceQuery.data
   const membership = workspacesQuery.data?.find(
@@ -169,6 +190,33 @@ export function WorkspaceDetailPage() {
         </TabsList>
 
         <TabsContent value="projects">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
+              <Input value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)} placeholder="Search projects..." className="pl-9" aria-label="Search projects" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={projectSortBy} onValueChange={(v) => setProjectSortBy(v as 'createdAt' | 'updatedAt')}>
+                <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Sort by" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="createdAt">Created date</SelectItem>
+                  <SelectItem value="updatedAt">Updated date</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={projectSortOrder} onValueChange={(v) => setProjectSortOrder(v as 'asc' | 'desc')}>
+                <SelectTrigger className="h-9 w-[130px]"><SelectValue placeholder="Order" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">Descending</SelectItem>
+                  <SelectItem value="asc">Ascending</SelectItem>
+                </SelectContent>
+              </Select>
+              {(projectSearch || projectSortBy !== 'createdAt' || projectSortOrder !== 'desc') ? (
+                <Button variant="ghost" size="sm" onClick={() => { setProjectSearch(''); setProjectSortBy('createdAt'); setProjectSortOrder('desc') }}>
+                  <RotateCcw />Reset
+                </Button>
+              ) : null}
+            </div>
+          </div>
           {projectsQuery.isLoading ? (
             <LoadingState label="Loading projects..." />
           ) : projectsQuery.isError ? (
@@ -179,14 +227,18 @@ export function WorkspaceDetailPage() {
           ) : projects.length === 0 ? (
             <EmptyState
               icon={FolderKanban}
-              title="No projects yet"
+              title={debouncedProjectSearch ? 'No matching projects' : 'No projects yet'}
               description={
-                canCreateProject
-                  ? 'Create the first project to start organizing issues on a Kanban board.'
-                  : 'Projects created by workspace admins will appear here.'
+                debouncedProjectSearch
+                  ? 'Try a different project name or key.'
+                  : canCreateProject
+                    ? 'Create the first project to start organizing issues on a Kanban board.'
+                    : 'Projects created by workspace admins will appear here.'
               }
               action={
-                canCreateProject ? (
+                debouncedProjectSearch ? (
+                  <Button variant="outline" size="sm" onClick={() => setProjectSearch('')}><RotateCcw />Clear search</Button>
+                ) : canCreateProject ? (
                   <Button size="sm" onClick={() => setCreateProjectOpen(true)}>
                     <Plus />
                     Create project

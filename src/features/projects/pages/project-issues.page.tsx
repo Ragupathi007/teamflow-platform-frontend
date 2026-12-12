@@ -31,7 +31,10 @@ const DEFAULT_FILTERS: IssueFilters = {
   type: 'all',
   priority: 'all',
   assigneeId: 'all',
+  reporterId: 'all',
   search: '',
+  sortBy: 'createdAt',
+  sortOrder: 'desc',
 }
 
 function KanbanSkeleton() {
@@ -79,7 +82,7 @@ export function ProjectIssuesPage() {
 
   useEffect(() => {
     setPage(0)
-  }, [filters.status, filters.type, filters.priority, filters.assigneeId, debouncedSearch])
+  }, [filters.status, filters.type, filters.priority, filters.assigneeId, filters.reporterId, filters.sortBy, filters.sortOrder, debouncedSearch])
 
   const queryFilters = useMemo(
     () => ({ ...filters, search: debouncedSearch, limit: pageSize, offset: page * pageSize }),
@@ -166,7 +169,10 @@ export function ProjectIssuesPage() {
     (filters.status && filters.status !== 'all') ||
     (filters.type && filters.type !== 'all') ||
     (filters.priority && filters.priority !== 'all') ||
-    (filters.assigneeId && filters.assigneeId !== 'all')
+    (filters.assigneeId && filters.assigneeId !== 'all') ||
+    (filters.reporterId && filters.reporterId !== 'all') ||
+    (filters.sortBy && filters.sortBy !== 'createdAt') ||
+    (filters.sortOrder && filters.sortOrder !== 'desc')
 
   return (
     <div
